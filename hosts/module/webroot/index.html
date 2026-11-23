@@ -25,8 +25,8 @@
       <button id="bridge-stop">停止</button>
       <button id="policy-apply" class="ghost">应用数据策略</button>
     </div>
-    <p class="hint">启动前需先在 PC 上运行物理卡服务端：
-      <code>python3 backends/bridge/server/lmi_qmi_card_server.py</code></p>
+    <p class="hint">启动前需先在 PC 上运行物理卡服务端（C++，QRTR/slot/AID 自动探测）：
+      <code>qmi-card-server start --adb 192.168.0.103:5555</code></p>
   </section>
 
   <section class="card">

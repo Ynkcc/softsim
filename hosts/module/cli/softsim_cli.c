@@ -193,19 +193,29 @@ static int bridge_start(void) {
         fprintf(stderr, "bridge binary not found or not executable: %s\n", bin);
         return 2;
     }
-    const char *server = conf_get_default("BRIDGE_SERVER", "192.168.0.104:9999");
-    const char *slot = conf_get_default("SLOT", "0");
+    /* conf_get_default uses a shared static buffer: copy both values before
+     * the second call overwrites the first. */
+    char server[512], slot[32];
+    snprintf(server, sizeof(server), "%s", conf_get_default("BRIDGE_SERVER", "192.168.0.104:9999"));
+    snprintf(slot, sizeof(slot), "%s", conf_get_default("SLOT", "0"));
 
     pid_t pid = fork();
     if (pid < 0) { perror("fork"); return 3; }
     if (pid == 0) {
+        /* Detach completely: a new session + all three standard fds
+         * redirected, otherwise `adb shell su -c` / ksu.exec wait forever
+         * for the inherited pipe to close. */
         setsid();
+        int nullfd = open("/dev/null", O_RDONLY);
+        if (nullfd >= 0) { dup2(nullfd, STDIN_FILENO); if (nullfd > STDERR_FILENO) close(nullfd); }
         int fd = open(log, O_WRONLY | O_CREAT | O_APPEND, 0644);
         if (fd >= 0) {
             dup2(fd, STDOUT_FILENO);
             dup2(fd, STDERR_FILENO);
             if (fd > STDERR_FILENO) close(fd);
         }
+        /* drop any other inherited descriptors (e.g. the adb/ksu.exec pipe) */
+        for (int i = 3; i < 256; i++) close(i);
         setenv("BRIDGE_SERVER", server, 1);
         char *argv[] = { bin, (char *)slot, "no-server", NULL };
         execv(bin, argv);
@@ -345,7 +355,7 @@ static int cmd_status(void) {
     json_field_from_cmd("vsim_status", "getprop gsm.vsim.status", 1);
     json_field_from_cmd("network", "getprop gsm.network.type", 1);
     json_field_from_cmd("operator", "getprop gsm.sim.operator.numeric", 1);
-    json_field_from_cmd("data_state", "dumpsys telephony.registry | grep -m1 mDataConnectionState | tr -dc '0-9-'", 0);
+    json_field_from_cmd("data_state", "timeout 3 dumpsys telephony.registry 2>/dev/null | grep -m1 mDataConnectionState | tr -dc '0-9-'", 0);
     printf("}}");
     printf("\n");
     return 0;

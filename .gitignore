@@ -24,6 +24,9 @@ third_party/libqrtr-glib/
 
 # HIDL VNDK link libraries are required to build the HIDL targets.
 !third_party/hidl/hidl-probe-libs/*.so
+# QMI toolchain shipped inside the softsim module (arm64).
+!third_party/qmi-android/lib/*.so
+!third_party/qmi-android/lib/*.so.*
 
 # Packaged / binary artifacts
 *.zip

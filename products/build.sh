@@ -18,9 +18,8 @@ case "$ACTION" in
     ;;
 
   bridge-server)
-    echo "PC-side physical-card backend (no build required):"
-    echo "  python3 $ROOT/backends/bridge/server/lmi_qmi_card_server.py"
-    echo "  python3 $ROOT/backends/bridge/server/oneplus_qmi_card_server.py"
+    "$ROOT/hosts/module/server/build.sh" "$ROOT/products/out/bridge-server"
+    echo "PC-side C++ server built at products/out/bridge-server/host/qmi-card-server"
     ;;
 
   bridge-client-aidl)

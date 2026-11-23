@@ -10,7 +10,7 @@ OUT="$HERE/out"
 STAGE="$OUT/softsim"
 
 rm -rf "$OUT"
-mkdir -p "$STAGE"/{bin,config,run,webroot,zygisk}
+mkdir -p "$STAGE"/{bin,lib,config,run,webroot,zygisk}
 
 # 1) C CLI
 "$HERE/cli/build.sh" "$STAGE/bin"
@@ -26,7 +26,17 @@ cp -f "$REPO_ROOT/products/out/bridge-client-aidl/uimremote_bridge" \
 cp -f "$REPO_ROOT/hosts/zygisk/build/libzygisk_softsim.so" "$STAGE/zygisk/arm64-v8a.so"
 chmod 0644 "$STAGE/zygisk/arm64-v8a.so"
 
-# 4) WebUI + config + scripts
+# 4) QMI toolchain shipped inside the module (arm64 qmicli + libqmi-qrtr libs).
+#    server defaults to these paths; falls back to /data/local/tmp if absent.
+QMI_TOOLS="$REPO_ROOT/third_party/qmi-android"
+if [ -f "$QMI_TOOLS/bin/qmicli" ]; then
+  cp -f "$QMI_TOOLS/bin/qmicli" "$STAGE/bin/qmicli"
+  cp -f "$QMI_TOOLS/lib/"* "$STAGE/lib/"
+else
+  echo "warning: $QMI_TOOLS missing; module will rely on /data/local/tmp tools" >&2
+fi
+
+# 5) WebUI + config + scripts
 cp -f "$HERE/webroot/"* "$STAGE/webroot/"
 cp -f "$HERE/config/softsim.conf.example" "$STAGE/config/softsim.conf"
 cp -f "$HERE/module.prop" "$HERE/customize.sh" "$HERE/service.sh" "$STAGE/"
