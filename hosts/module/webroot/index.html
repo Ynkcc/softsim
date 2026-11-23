@@ -19,26 +19,64 @@
   </section>
 
   <section class="card">
-    <h2>桥接后端（物理 SIM）</h2>
+    <h2>物理卡服务端（设备本机）</h2>
     <div class="row">
-      <button id="bridge-start" class="primary">启动</button>
-      <button id="bridge-stop">停止</button>
-      <button id="policy-apply" class="ghost">应用数据策略</button>
+      <label>操作
+        <select id="server-action">
+          <option value="">— 选择 —</option>
+          <option value="start">启动 server</option>
+          <option value="stop">停止 server</option>
+          <option value="status">查询状态</option>
+        </select>
+      </label>
+      <button id="server-apply" class="primary">执行</button>
     </div>
-    <p class="hint">启动前需先在 PC 上运行物理卡服务端（C++，QRTR/slot/AID 自动探测）：
-      <code>qmi-card-server start --adb 192.168.0.103:5555</code></p>
+    <p class="hint">server 从本机物理卡读 APDU，QRTR/slot/AID 自动探测。日志：run/server.log</p>
+  </section>
+
+  <section class="card">
+    <h2>桥接客户端（UIM Remote 前端）</h2>
+    <div class="row">
+      <label>操作
+        <select id="bridge-action">
+          <option value="">— 选择 —</option>
+          <option value="start">启动 bridge</option>
+          <option value="stop">停止 bridge</option>
+          <option value="status">查询状态</option>
+        </select>
+      </label>
+      <button id="bridge-apply" class="primary">执行</button>
+    </div>
+    <p class="hint">启动前先启动服务端。也可用「一键启动」同时拉起两者。</p>
+    <div class="row"><button id="onekey-start" class="primary">一键启动</button>
+      <button id="onekey-stop">一键停止</button>
+      <button id="policy-apply" class="ghost">应用数据策略</button></div>
   </section>
 
   <section class="card">
     <h2>配置</h2>
-    <label>后端服务地址 <input id="BRIDGE_SERVER" placeholder="192.168.0.104:9999"></label>
-    <label>SIM slot <input id="SLOT" type="number" min="0" max="1" value="0"></label>
+    <label>后端模式
+      <select id="BACKEND">
+        <option value="bridge">桥接物理 SIM</option>
+        <option value="softsim">softsim 本体</option>
+        <option value="esim">softsim 承载 eSIM</option>
+      </select>
+    </label>
+    <label>前端接口
+      <select id="FRONTEND">
+        <option value="aidl">高通 AIDL</option>
+        <option value="hidl">高通 HIDL</option>
+        <option value="mtk">MTK（占位）</option>
+      </select>
+    </label>
+    <label>服务端地址 <input id="BRIDGE_SERVER" placeholder="127.0.0.1:9999"></label>
+    <label>前端 slot <input id="SLOT" type="number" min="0" max="1" value="0"></label>
     <label>开机自启 <select id="AUTOSTART"><option value="0">否</option><option value="1">是</option></select></label>
     <button id="save-config" class="primary">保存配置</button>
   </section>
 
   <section class="card">
-    <h2>日志</h2>
+    <h2>日志（bridge）</h2>
     <pre id="log">—</pre>
     <button id="refresh-log" class="ghost">刷新日志</button>
   </section>

@@ -1,13 +1,16 @@
 /*
- * qmi-card-server - C++ replacement for the Python physical-card servers
+ * qmi-card-server - physical-card TCP backend, runs on the target device.
  *
- * Exposes a physical SIM as a TCP backend using `qmicli` over adb/qrtr.
- * Wire protocol is byte-for-byte compatible with the Python server:
+ * Exposes the device's physical SIM over TCP using the qmicli binary shipped
+ * inside the softsim module. Wire protocol (byte-for-byte compatible with the
+ * former Python servers):
  *   server -> client on connect : "OK <channel>\n"
  *   client -> server            : "APDU <hex>\n" | "PING\n" | "BYE\n"
  *   server -> client            : "RSP <hex>\n" | "ERR <msg>\n" | "PONG\n"
  *
- * Builds for both the host (x86_64, default) and Android arm64 (see build.sh).
+ * QRTR URI / slot / AID are auto-discovered via `qmicli --uim-get-card-status`
+ * and can be overridden by env or CLI options. Built as a static arm64 binary
+ * and stripped at link time (see build.sh).
  */
 #include <algorithm>
 #include <arpa/inet.h>
@@ -18,7 +21,6 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#include <atomic>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -29,46 +31,35 @@
 #include <sstream>
 #include <string>
 #include <thread>
-#include <vector>
 
 namespace {
 
 struct Config {
-    std::string adb = "adb";
-    std::string target = "192.168.0.103:5555";
-    // On-device tool paths. Prefer the tools shipped inside the softsim module;
-    // fall back to the legacy /data/local/tmp layout when not installed.
+    // On-device tool paths: module-shipped first, legacy /data/local/tmp fallback.
     std::string qmicli = "/data/adb/modules/softsim/bin/qmicli";
     std::string libpath = "/data/adb/modules/softsim/lib";
     std::string qmicli_fallback = "/data/local/tmp/libqmi-android/bin/qmicli";
     std::string libpath_fallback = "/data/local/tmp/libqmi-android/lib";
-    // "auto" = discover from `qmicli --uim-get-card-status`.
     std::string uri = "auto";
     std::string slot = "auto";
     std::string aid = "auto";
     int port = 9999;
     int timeout = 12;
-    bool discovered = false;  // set after successful auto-discovery
+    bool discovered = false;
 };
 
 std::string env_or(const char *key, const std::string &def) {
     const char *v = std::getenv(key);
     return (v && *v) ? std::string(v) : def;
 }
-
 int env_or_int(const char *key, int def) {
     const char *v = std::getenv(key);
     return (v && *v) ? std::atoi(v) : def;
 }
 
 void load_env(Config &c) {
-    // Every field is overridable. Generic QMI_* take precedence over the
-    // legacy LMI_* / ONEPLUS_* names; all of them over the built-in defaults.
-    c.target = env_or("QMI_ADB", env_or("LMI_ADB", env_or("ONEPLUS_ADB", c.target)));
-    c.qmicli = env_or("QMI_QMICLI", env_or("LMI_QMICLI",
-                      env_or("ONEPLUS_QMICLI", c.qmicli)));
-    c.libpath = env_or("QMI_LIBPATH", env_or("LMI_LIBPATH",
-                      env_or("ONEPLUS_LIBPATH", c.libpath)));
+    c.qmicli = env_or("QMI_QMICLI", env_or("LMI_QMICLI", env_or("ONEPLUS_QMICLI", c.qmicli)));
+    c.libpath = env_or("QMI_LIBPATH", env_or("LMI_LIBPATH", env_or("ONEPLUS_LIBPATH", c.libpath)));
     c.uri = env_or("QMI_URI", env_or("LMI_QMI_URI", env_or("ONEPLUS_QMI_URI", c.uri)));
     c.slot = env_or("QMI_SLOT", env_or("LMI_CARD_SLOT", env_or("ONEPLUS_CARD_SLOT", c.slot)));
     c.aid = env_or("QMI_AID", env_or("LMI_AID", env_or("ONEPLUS_AID", c.aid)));
@@ -77,7 +68,6 @@ void load_env(Config &c) {
     c.timeout = env_or_int("QMI_TIMEOUT", c.timeout);
 }
 
-// Run a shell command, capture stdout. Returns -1 on spawn failure.
 int run_shell(const std::string &cmd, std::string &out) {
     out.clear();
     FILE *fp = popen(cmd.c_str(), "r");
@@ -89,29 +79,27 @@ int run_shell(const std::string &cmd, std::string &out) {
     return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
 }
 
-std::string adb_shell(const Config &c, const std::string &inner) {
-    // inner is executed as root on the device; quote it into `su -c '...'`.
-    std::string su = "su -c '" + inner + "'";
-    std::string full = "\"" + c.adb + " -s " + c.target + " shell " + su + "\"";
-    return "timeout " + std::to_string(c.timeout) + " sh -c " + full;
+// The module directory is only reachable from the su domain; all qmicli
+// calls run root-on-device via su -c. No adb hop in this mode.
+std::string shell_for(const Config &c, const std::string &inner) {
+    std::string cmd = "su -c '" + inner + "'";
+    return c.timeout > 0
+        ? "timeout " + std::to_string(c.timeout) + " sh -c \"" + cmd + "\""
+        : cmd;
 }
 
-// Pick executable tool paths that actually exist on the device. Tries the
-// module-shipped tools first, then the legacy /data/local/tmp location.
-bool ensure_tool_paths(Config &c) {
-    auto exists = [&](const std::string &path) {
-        std::string out;
-        run_shell(adb_shell(c, "test -e " + path + " && echo yes"), out);
-        return out.find("yes") != std::string::npos;
-    };
-    if (!exists(c.qmicli)) c.qmicli = c.qmicli_fallback;
-    if (!exists(c.libpath + "/libqmi-glib.so")) c.libpath = c.libpath_fallback;
+bool path_exists(Config &c, const std::string &path) {
     std::string out;
-    run_shell(adb_shell(c, "test -e " + c.qmicli + " && echo yes"), out);
+    run_shell(shell_for(c, "test -e " + path + " && echo yes"), out);
     return out.find("yes") != std::string::npos;
 }
 
-// Build the on-device qmicli prefix using the resolved tool paths.
+bool ensure_tool_paths(Config &c) {
+    if (!path_exists(c, c.qmicli)) c.qmicli = c.qmicli_fallback;
+    if (!path_exists(c, c.libpath + "/libqmi-glib.so")) c.libpath = c.libpath_fallback;
+    return path_exists(c, c.qmicli);
+}
+
 std::string qmi_prefix(const Config &c) {
     return "LD_LIBRARY_PATH=" + c.libpath + " " + c.qmicli + " -d " + c.uri;
 }
@@ -121,52 +109,40 @@ std::string upper(std::string s) {
     return s;
 }
 
-// Auto-discover QRTR URI, physical slot and USIM AID from
-// `qmicli --uim-get-card-status`. Returns true if a ready USIM was found.
+// Scan QRTR nodes 0..15, pick the slot with a ready USIM and read its AID.
 bool discover(Config &c) {
-    std::string status_out;
-    // Try a range of QRTR node ids; the UIM service usually lives on 0..15.
+    std::string out;
     for (int node = 0; node <= 15; ++node) {
         std::string uri = "qrtr://" + std::to_string(node);
-        Config probe = c;
-        probe.uri = uri;
         std::string inner = "LD_LIBRARY_PATH=" + c.libpath + " " + c.qmicli +
                             " -d " + uri + " --uim-get-card-status 2>/dev/null";
-        run_shell(adb_shell(probe, inner), status_out);
-        if (status_out.find("Successfully got card status") == std::string::npos) continue;
-
-        // Line-oriented parse (std::regex ECMAScript lacks lookahead):
-        //   Slot [N]:  -> start a new slot block
-        //   usim (2) + 'ready' + "Application ID:" -> candidate
-        //   A0:00:... colon-separated hex -> AID
+        run_shell(shell_for(c, inner), out);
+        if (out.find("Successfully got card status") == std::string::npos) continue;
         static const std::regex slot_line(R"(Slot\s*\[(\d+)\]:)");
         static const std::regex aid_re(R"((?:[0-9A-Fa-f]{2}:){5,}[0-9A-Fa-f]{2})");
-        std::istringstream iss(status_out);
-        std::string line, cur_slot;
-        bool is_usim = false, is_ready = false;
-        std::string aid_hex;
-        auto reset_slot = [&]() { is_usim = is_ready = false; aid_hex.clear(); };
+        std::istringstream iss(out);
+        std::string line, cur;
+        bool usim = false, ready = false, aid_done = false;
+        std::string aid;
         while (std::getline(iss, line)) {
-            std::smatch sm;
-            if (std::regex_search(line, sm, slot_line)) {
-                cur_slot = sm[1].str();
-                reset_slot();
+            std::smatch m;
+            if (std::regex_search(line, m, slot_line)) {
+                cur = m[1].str();
+                usim = ready = aid_done = false;
+                aid.clear();
                 continue;
             }
-            if (line.find("usim (2)") != std::string::npos) is_usim = true;
-            if (line.find("'ready'") != std::string::npos) is_ready = true;
-            if (line.find("Application ID") != std::string::npos) {
-                // AID is printed on the following line; collect it there.
-                continue;
+            if (line.find("usim (2)") != std::string::npos) usim = true;
+            if (line.find("'ready'") != std::string::npos) ready = true;
+            if (!aid_done && std::regex_search(line, m, aid_re)) {
+                aid = m.str();
+                aid.erase(std::remove(aid.begin(), aid.end(), ':'), aid.end());
+                aid_done = true;
             }
-            if (aid_hex.empty() && std::regex_search(line, sm, aid_re)) {
-                aid_hex = sm.str();
-                aid_hex.erase(std::remove(aid_hex.begin(), aid_hex.end(), ':'), aid_hex.end());
-            }
-            if (is_usim && is_ready && !aid_hex.empty()) {
+            if (usim && ready && aid_done) {
                 c.uri = uri;
-                c.slot = cur_slot;
-                c.aid = upper(aid_hex);
+                c.slot = cur;
+                c.aid = upper(aid);
                 c.discovered = true;
                 return true;
             }
@@ -175,36 +151,33 @@ bool discover(Config &c) {
     return false;
 }
 
-// Extract all two-hex-digit tokens appearing after the marker "completed:".
 std::string parse_rsp(const std::string &out) {
     size_t pos = out.find("completed:");
     if (pos == std::string::npos) return "";
     std::string tail = out.substr(pos + strlen("completed:"));
     static const std::regex hex2("[0-9A-Fa-f]{2}");
-    std::string result;
-    for (std::sregex_iterator it(tail.begin(), tail.end(), hex2), end; it != end; ++it) {
-        result += it->str();
-    }
-    return upper(result);
+    std::string r;
+    for (std::sregex_iterator it(tail.begin(), tail.end(), hex2), end; it != end; ++it)
+        r += it->str();
+    return upper(r);
 }
 
 int open_channel(const Config &c) {
     std::string inner = qmi_prefix(c) + " --uim-open-logical-channel=" + c.slot + "," + c.aid;
     std::string out;
-    run_shell(adb_shell(c, inner), out);
+    run_shell(shell_for(c, inner), out);
     static const std::regex num(R"(completed:\s*(\d+))");
     std::smatch m;
     if (std::regex_search(out, m, num)) return std::atoi(m[1].str().c_str());
-    return 2;  // fallback, same as Python
+    return 2;
 }
 
-struct ApduResult { bool ok; std::string rsp; std::string err; };
-
-ApduResult send_apdu(const Config &c, int channel, const std::string &apdu_hex) {
+struct ApduResult { bool ok; std::string rsp, err; };
+ApduResult send_apdu(const Config &c, int channel, const std::string &hex) {
     std::string inner = qmi_prefix(c) + " --uim-send-apdu=" + c.slot + "," +
-                        std::to_string(channel) + "," + apdu_hex + " 2>/dev/null";
+                        std::to_string(channel) + "," + hex + " 2>/dev/null";
     std::string out;
-    int rc = run_shell(adb_shell(c, inner), out);
+    int rc = run_shell(shell_for(c, inner), out);
     std::string rsp = parse_rsp(out);
     if (!rsp.empty()) return {true, rsp, ""};
     std::string flat;
@@ -214,14 +187,14 @@ ApduResult send_apdu(const Config &c, int channel, const std::string &apdu_hex) 
 }
 
 std::mutex g_log_mu;
-void log(const std::string &line) {
+void log_line(const std::string &s) {
     std::lock_guard<std::mutex> lk(g_log_mu);
-    std::cout << line << std::endl;
+    std::cout << s << std::endl;
 }
 
 void handle_client(int fd, const Config &c, int channel) {
-    std::string greeting = "OK " + std::to_string(channel) + "\n";
-    if (send(fd, greeting.data(), greeting.size(), 0) < 0) { close(fd); return; }
+    std::string greet = "OK " + std::to_string(channel) + "\n";
+    if (send(fd, greet.data(), greet.size(), 0) < 0) { close(fd); return; }
     char buf[8192];
     std::string pending;
     for (;;) {
@@ -234,13 +207,11 @@ void handle_client(int fd, const Config &c, int channel) {
             pending.erase(0, nl + 1);
             if (!line.empty() && line.back() == '\r') line.pop_back();
             if (line.rfind("APDU ", 0) == 0) {
-                std::string hex = line.substr(5);
-                ApduResult r = send_apdu(c, channel, hex);
-                std::string reply = r.ok ? ("RSP " + r.rsp + "\n") : ("ERR " + r.err + "\n");
+                ApduResult r = send_apdu(c, channel, line.substr(5));
+                std::string reply = r.ok ? "RSP " + r.rsp + "\n" : "ERR " + r.err + "\n";
                 send(fd, reply.data(), reply.size(), 0);
             } else if (line == "PING") {
-                const char *pong = "PONG\n";
-                send(fd, pong, 5, 0);
+                send(fd, "PONG\n", 5, 0);
             } else if (line == "BYE") {
                 close(fd);
                 return;
@@ -250,29 +221,8 @@ void handle_client(int fd, const Config &c, int channel) {
     close(fd);
 }
 
-void usage(const char *prog) {
-    std::cerr << "Usage: " << prog << " [command] [options]\n"
-              << "Commands (host only):\n"
-              << "  run               run in foreground (default)\n"
-              << "  start             daemonize, write PID to /tmp/qmi-card-server.pid\n"
-              << "  stop              stop the daemon\n"
-              << "  status            show daemon status\n"
-              << "Options (all overridable by env; generic QMI_* > LMI_* > ONEPLUS_*):\n"
-              << "  --port N          TCP port (default 9999; QMI_PORT/LMI_SERVER_PORT/ONEPLUS_SERVER_PORT)\n"
-              << "  --adb TARGET      adb target (QMI_ADB/LMI_ADB/ONEPLUS_ADB)\n"
-              << "  --uri URI         QRTR URI or 'auto' (QMI_URI/LMI_QMI_URI/ONEPLUS_QMI_URI)\n"
-              << "  --slot N|auto     physical SIM slot or 'auto' (QMI_SLOT/LMI_CARD_SLOT/ONEPLUS_CARD_SLOT)\n"
-              << "  --aid AID|auto    USIM AID or 'auto' (QMI_AID/LMI_AID/ONEPLUS_AID)\n"
-              << "  --qmicli PATH     on-device qmicli (QMI_QMICLI/LMI_QMICLI/ONEPLUS_QMICLI)\n"
-              << "  --libpath PATH    on-device LD_LIBRARY_PATH (QMI_LIBPATH/LMI_LIBPATH/ONEPLUS_LIBPATH)\n"
-              << "  --timeout N       per-command timeout seconds (QMI_TIMEOUT, default 12)\n"
-              << "\nDefault tool paths prefer the tools shipped in the softsim module,\n"
-              << "falling back to /data/local/tmp/libqmi-android. 'auto' discovers\n"
-              << "URI/slot/AID from `qmicli --uim-get-card-status`.\n";
-}
-
-const char *PID_PATH = "/tmp/qmi-card-server.pid";
-const char *LOG_PATH = "/tmp/qmi-card-server.log";
+const char *PID_PATH = "/data/adb/modules/softsim/run/server.pid";
+const char *LOG_PATH = "/data/adb/modules/softsim/run/server.log";
 
 std::string read_file(const char *path) {
     FILE *f = fopen(path, "r");
@@ -285,7 +235,6 @@ std::string read_file(const char *path) {
     while (!s.empty() && (s.back() == '\n' || s.back() == '\r')) s.pop_back();
     return s;
 }
-
 pid_t read_pid() {
     std::string s = read_file(PID_PATH);
     if (s.empty()) return -1;
@@ -296,23 +245,18 @@ pid_t read_pid() {
 }
 
 int run_server(Config &c) {
-    if (!ensure_tool_paths(c)) {
-        log("[!] qmicli not found on device (tried module path and /data/local/tmp)");
-    }
-    bool need_uri = (c.uri == "auto" || c.uri.empty());
-    bool need_slot = (c.slot == "auto" || c.slot.empty());
-    bool need_aid = (c.aid == "auto" || c.aid.empty());
-    if (need_uri || need_slot || need_aid) {
-        if (discover(c)) {
-            log("[*] auto-discovered uri=" + c.uri + " slot=" + c.slot + " aid=" + c.aid);
-        } else {
-            log("[!] auto-discovery failed; using uri=" + c.uri + " slot=" + c.slot +
-                " aid=" + c.aid + " (override with --uri/--slot/--aid)");
-        }
+    if (!ensure_tool_paths(c)) log_line("[!] qmicli not found (module path + /data/local/tmp)");
+    bool need = (c.uri == "auto" || c.uri.empty() || c.slot == "auto" || c.slot.empty() ||
+                 c.aid == "auto" || c.aid.empty());
+    if (need) {
+        if (discover(c))
+            log_line("[*] auto: uri=" + c.uri + " slot=" + c.slot + " aid=" + c.aid);
+        else
+            log_line("[!] auto-discovery failed; override with --uri/--slot/--aid");
     }
     int channel = open_channel(c);
-    log("[*] qmi-card-server target=" + c.target + " slot=" + c.slot +
-        " uri=" + c.uri + " channel=" + std::to_string(channel));
+    log_line("[*] qmi-card-server slot=" + c.slot + " uri=" + c.uri +
+             " channel=" + std::to_string(channel));
 
     int srv = socket(AF_INET, SOCK_STREAM, 0);
     if (srv < 0) { perror("socket"); return 1; }
@@ -326,16 +270,15 @@ int run_server(Config &c) {
         perror("bind"); close(srv); return 1;
     }
     if (listen(srv, 8) < 0) { perror("listen"); close(srv); return 1; }
-    log("[*] listening on 0.0.0.0:" + std::to_string(c.port));
-
+    log_line("[*] listening on 0.0.0.0:" + std::to_string(c.port));
     for (;;) {
         sockaddr_in peer{};
-        socklen_t plen = sizeof(peer);
-        int fd = accept(srv, reinterpret_cast<sockaddr *>(&peer), &plen);
+        socklen_t pl = sizeof(peer);
+        int fd = accept(srv, reinterpret_cast<sockaddr *>(&peer), &pl);
         if (fd < 0) { perror("accept"); continue; }
         char ip[INET_ADDRSTRLEN];
         inet_ntop(AF_INET, &peer.sin_addr, ip, sizeof(ip));
-        log("[+] client " + std::string(ip));
+        log_line("[+] client " + std::string(ip));
         std::thread(handle_client, fd, std::cref(c), channel).detach();
     }
     close(srv);
@@ -351,11 +294,11 @@ int daemonize(Config &c) {
         setsid();
         int nul = open("/dev/null", O_RDONLY);
         if (nul >= 0) { dup2(nul, STDIN_FILENO); if (nul > 2) close(nul); }
-        int log = open(LOG_PATH, O_WRONLY | O_CREAT | O_APPEND, 0644);
-        if (log >= 0) {
-            dup2(log, STDOUT_FILENO);
-            dup2(log, STDERR_FILENO);
-            if (log > 2) close(log);
+        int lg = open(LOG_PATH, O_WRONLY | O_CREAT | O_APPEND, 0644);
+        if (lg >= 0) {
+            dup2(lg, STDOUT_FILENO);
+            dup2(lg, STDERR_FILENO);
+            if (lg > 2) close(lg);
         }
         for (int i = 3; i < 256; ++i) close(i);
         run_server(c);
@@ -363,61 +306,63 @@ int daemonize(Config &c) {
     }
     FILE *f = fopen(PID_PATH, "w");
     if (f) { fprintf(f, "%d\n", static_cast<int>(pid)); fclose(f); }
-    std::cout << "server started pid=" << pid << " log=" << LOG_PATH << "\n";
+    std::cout << "server started pid=" << pid << "\n";
     return 0;
 }
-
 int stop_daemon() {
     pid_t pid = read_pid();
     if (pid <= 0) { unlink(PID_PATH); std::cout << "server not running\n"; return 0; }
     if (kill(pid, SIGTERM) != 0) { perror("kill"); unlink(PID_PATH); return 1; }
-    for (int i = 0; i < 20; ++i) {
-        if (kill(pid, 0) != 0) break;
-        usleep(100000);
-    }
+    for (int i = 0; i < 20; ++i) { if (kill(pid, 0) != 0) break; usleep(100000); }
     if (kill(pid, 0) == 0) kill(pid, SIGKILL);
     unlink(PID_PATH);
     std::cout << "server stopped pid=" << pid << "\n";
     return 0;
 }
 
+void usage(const char *prog) {
+    std::cerr << "Usage: " << prog << " [run|start|status|stop] [options]\n"
+              << "  run               foreground (default)\n"
+              << "  start / stop / status   daemon control (device module)\n"
+              << "Options (env QMI_* > defaults; uri/slot/aid default to auto):\n"
+              << "  --port N          TCP port (QMI_PORT, default 9999)\n"
+              << "  --uri URI|auto    QRTR URI (QMI_URI)\n"
+              << "  --slot N|auto     physical slot (QMI_SLOT)\n"
+              << "  --aid AID|auto    USIM AID (QMI_AID)\n"
+              << "  --qmicli PATH     on-device qmicli (QMI_QMICLI)\n"
+              << "  --libpath PATH    on-device LD_LIBRARY_PATH (QMI_LIBPATH)\n"
+              << "  --timeout N       command timeout (QMI_TIMEOUT, default 12)\n";
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
     std::string cmd = "run";
-    int opt_start = 1;
+    int opt = 1;
     if (argc > 1) {
-        std::string first = argv[1];
-        if (first == "run" || first == "start" || first == "stop" || first == "status") {
-            cmd = first;
-            opt_start = 2;
-        }
+        std::string a = argv[1];
+        if (a == "run" || a == "start" || a == "status" || a == "stop") { cmd = a; opt = 2; }
     }
-
     Config c;
     load_env(c);
-    for (int i = opt_start; i < argc; ++i) {
+    for (int i = opt; i < argc; ++i) {
         std::string a = argv[i];
-        auto next = [&](int &i) -> std::string {
-            return (i + 1 < argc) ? argv[++i] : std::string();
-        };
+        auto next = [&](int &i) -> std::string { return (i + 1 < argc) ? argv[++i] : ""; };
         if (a == "--port") c.port = std::atoi(next(i).c_str());
-        else if (a == "--adb") c.target = next(i);
         else if (a == "--uri") c.uri = next(i);
         else if (a == "--slot") c.slot = next(i);
+        else if (a == "--aid") c.aid = next(i);
         else if (a == "--qmicli") c.qmicli = next(i);
         else if (a == "--libpath") c.libpath = next(i);
-        else if (a == "--aid") c.aid = next(i);
         else if (a == "--timeout") c.timeout = std::atoi(next(i).c_str());
         else if (a == "-h" || a == "--help") { usage(argv[0]); return 0; }
         else { std::cerr << "unknown option: " << a << "\n"; usage(argv[0]); return 1; }
     }
-
     if (cmd == "stop") return stop_daemon();
     if (cmd == "status") {
         pid_t pid = read_pid();
-        if (pid > 0) std::cout << "running pid=" << pid << " log=" << LOG_PATH << "\n";
-        else std::cout << "stopped\n";
+        std::cout << (pid > 0 ? "running pid=" + std::to_string(pid)
+                              : std::string("stopped")) << "\n";
         return 0;
     }
     if (cmd == "start") return daemonize(c);

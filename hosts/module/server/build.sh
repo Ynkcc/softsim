@@ -1,22 +1,17 @@
 #!/usr/bin/env bash
-# Build qmi-card-server for host (x86_64) and, if NDK available, Android arm64.
+# Build the on-device qmi-card-server (arm64, static, stripped).
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT="${1:-$HERE/out}"
-mkdir -p "$OUT/host" "$OUT/android"
+mkdir -p "$OUT"
 
-echo "building host x86_64..."
-g++ -std=c++17 -O2 -Wall -Wextra -pthread \
-  -o "$OUT/host/qmi-card-server" "$HERE/qmi_card_server.cpp"
+NDK="${ANDROID_NDK_HOME:-/opt/android-ndk}"
+CXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android35-clang++"
+STRIP="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
 
-if [ -n "${ANDROID_NDK_HOME:-}" ] || [ -d /opt/android-ndk ]; then
-  NDK="${ANDROID_NDK_HOME:-/opt/android-ndk}"
-  CXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android35-clang++"
-  if [ -x "$CXX" ]; then
-    echo "building android arm64..."
-    "$CXX" -std=c++17 -O2 -Wall -Wextra -pthread \
-      -o "$OUT/android/qmi-card-server" "$HERE/qmi_card_server.cpp"
-  fi
-fi
+# Static: no libc++_shared.so dependency; strip at link time: 14 MB -> ~1.5 MB.
+"$CXX" -std=c++17 -O2 -Wall -Wextra -static \
+  -o "$OUT/qmi-card-server" "$HERE/qmi_card_server.cpp"
+"$STRIP" --strip-all "$OUT/qmi-card-server"
 
-echo "$OUT"
+echo "$OUT/qmi-card-server"

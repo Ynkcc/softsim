@@ -30,6 +30,7 @@
 #define PID_REL "run/bridge.pid"
 #define LOG_REL "run/bridge.log"
 #define BRIDGE_BIN_REL "bin/uimremote_bridge_net"
+#define SERVER_BIN_REL "bin/qmi-card-server"
 #define ZYGISK_SO_REL "zygisk/arm64-v8a.so"
 
 static char g_mod[512] = MOD_ROOT_HINT;
@@ -163,6 +164,37 @@ static int conf_set(const char *key, const char *value) {
 }
 
 /* ---------- process management ---------- */
+
+/* Run a module binary with argv, inheriting stdio, and wait for it. The
+ * qmi-card-server handles its own daemonization/PID via start|stop|status. */
+static int run_module_binary(const char *rel, char *const argv[], int argc) {
+    char bin[512];
+    path_of(rel, bin, sizeof(bin));
+    if (access(bin, X_OK) != 0) {
+        fprintf(stderr, "not found or not executable: %s\n", bin);
+        return 2;
+    }
+    char *full[16];
+    int n = 0;
+    if (argc >= (int)(sizeof(full) / sizeof(full[0])) - 1) return 2;
+    full[n++] = bin;
+    for (int i = 0; i < argc; i++) full[n++] = argv[i];
+    full[n] = NULL;
+    pid_t pid = fork();
+    if (pid < 0) { perror("fork"); return 3; }
+    if (pid == 0) {
+        execv(bin, full);
+        _exit(127);
+    }
+    int st = 0;
+    waitpid(pid, &st, 0);
+    return WIFEXITED(st) ? WEXITSTATUS(st) : 1;
+}
+
+static int server_ctl(const char *action) {
+    char *a[] = { (char *)action };
+    return run_module_binary(SERVER_BIN_REL, a, 1);
+}
 
 static pid_t bridge_pid(void) {
     char p[512];
@@ -349,6 +381,18 @@ static int cmd_status(void) {
     printf("},");
     printf("\"bridge\":{\"running\":%s,\"pid\":%d},",
            pid > 0 ? "true" : "false", pid > 0 ? (int)pid : 0);
+    char sp[512];
+    path_of("run/server.pid", sp, sizeof(sp));
+    FILE *sf = fopen(sp, "r");
+    int spid = -1;
+    if (sf) { if (fscanf(sf, "%d", &spid) != 1) spid = -1; fclose(sf); }
+    if (spid > 0) {
+        char proc[64];
+        snprintf(proc, sizeof(proc), "/proc/%d", spid);
+        if (access(proc, F_OK) != 0) spid = -1;
+    }
+    printf("\"card_server\":{\"running\":%s,\"pid\":%d},",
+           spid > 0 ? "true" : "false", spid > 0 ? spid : 0);
     printf("\"zygisk_so\":%s,", access(so, F_OK) == 0 ? "true" : "false");
     printf("\"device\":{");
     json_field_from_cmd("sim_state", "getprop gsm.sim.state", 1);
@@ -379,6 +423,7 @@ static void usage(void) {
     printf("  softsim-cli status                     JSON status for WebUI\n");
     printf("  softsim-cli config get <key>           read a config value\n");
     printf("  softsim-cli config set <key> <value>   write a config value\n");
+    printf("  softsim-cli server start|stop|status   control physical-card server\n");
     printf("  softsim-cli bridge start|stop|status   control bridge frontend\n");
     printf("  softsim-cli policy apply|show          data policy (vsim_status/APN slot)\n");
     printf("  softsim-cli log [lines]                tail bridge log (default 50)\n");
@@ -392,6 +437,7 @@ int main(int argc, char **argv) {
 
     if (strcmp(cmd, "status") == 0) return cmd_status();
     if (strcmp(cmd, "version") == 0) { printf("%s\n", VERSION); return 0; }
+    if (strcmp(cmd, "server") == 0 && argc >= 3) return server_ctl(argv[2]);
     if (strcmp(cmd, "config") == 0) {
         if (argc >= 4 && strcmp(argv[2], "get") == 0) {
             char v[512];

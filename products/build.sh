@@ -19,7 +19,7 @@ case "$ACTION" in
 
   bridge-server)
     "$ROOT/hosts/module/server/build.sh" "$ROOT/products/out/bridge-server"
-    echo "PC-side C++ server built at products/out/bridge-server/host/qmi-card-server"
+    echo "On-device C++ server built at products/out/bridge-server/qmi-card-server (arm64 static)"
     ;;
 
   bridge-client-aidl)
