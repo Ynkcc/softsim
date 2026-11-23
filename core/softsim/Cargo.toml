@@ -1,0 +1,16 @@
+[workspace]
+members = [
+    "crates/softsim-core",
+    "crates/softsim-cli",
+]
+# Vendored simrs stack lives in ../../third_party/simrs as a separate workspace
+# with its own license/lints; it is outside this workspace tree.
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.87"
+license = "MIT"
+
+[workspace.dependencies]
+softsim-core = { path = "crates/softsim-core" }

@@ -1,0 +1,6 @@
+id=vsim_status
+name=UIM Remote vSIM Status
+version=1.0
+versionCode=1
+author=ynk
+description=Keep gsm.vsim.status=0 in the Qualcomm UIM Remote bridge so remote SIM reaches READY/data

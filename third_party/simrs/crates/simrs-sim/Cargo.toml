@@ -1,0 +1,33 @@
+[package]
+name        = "simrs-sim"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Top-level SIM/USIM simulator -- state machine orchestrator -- no_std"
+
+[features]
+default = []
+gsm     = ["dep:simrs-gsm"]
+usim    = ["dep:simrs-usim"]
+gp-applet = ["dep:simrs-jcre"]
+
+[dependencies]
+simrs-card-api = { workspace = true }
+simrs-iso7816  = { workspace = true }
+simrs-fs       = { workspace = true }
+simrs-pin      = { workspace = true }
+simrs-milenage = { workspace = true }
+simrs-secret   = { workspace = true }
+simrs-gsm      = { workspace = true, optional = true }
+simrs-usim     = { workspace = true, optional = true }
+simrs-jcre     = { workspace = true, optional = true }
+
+[dev-dependencies]
+simrs-gsm      = { workspace = true }
+simrs-usim     = { workspace = true }
+simrs-milenage = { workspace = true }
+simrs-proactive = { workspace = true }
+proptest = { workspace = true }
+
+[lints]
+workspace = true

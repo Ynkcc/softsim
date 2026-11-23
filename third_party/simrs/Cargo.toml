@@ -1,0 +1,78 @@
+[workspace]
+# Vendored subset of the simrs protocol stack used by softsim-core.
+# Kept as a nested workspace so upstream manifests, feature sets and
+# GPL-2.0-or-later licensing stay unchanged and easy to diff/update.
+# The dev-only ct-validation harness (broken upstream git dependency on
+# tacet/statrs) is intentionally omitted; runtime code is unaffected.
+members = [
+    "crates/simrs-apdu-schema",
+    "crates/simrs-bertlv",
+    "crates/simrs-card-api",
+    "crates/simrs-comp128",
+    "crates/simrs-consttime",
+    "crates/simrs-consttime-macros",
+    "crates/simrs-ecies",
+    "crates/simrs-fs",
+    "crates/simrs-gsm",
+    "crates/simrs-iso7816",
+    "crates/simrs-jcre",
+    "crates/simrs-kdf",
+    "crates/simrs-milenage",
+    "crates/simrs-pin",
+    "crates/simrs-proactive",
+    "crates/simrs-redact",
+    "crates/simrs-rijndael",
+    "crates/simrs-secret",
+    "crates/simrs-sha256",
+    "crates/simrs-sim",
+    "crates/simrs-snapshot",
+    "crates/simrs-usim",
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-2.0-or-later"
+rust-version = "1.91"
+
+[workspace.dependencies]
+# Internal crates (mirrors the upstream simrs workspace)
+simrs-consttime-macros     = { path = "crates/simrs-consttime-macros" }
+simrs-consttime            = { path = "crates/simrs-consttime",             default-features = false }
+simrs-iso7816              = { path = "crates/simrs-iso7816",               default-features = false }
+simrs-card-api             = { path = "crates/simrs-card-api",              default-features = false }
+simrs-apdu-schema          = { path = "crates/simrs-apdu-schema" }
+simrs-bertlv               = { path = "crates/simrs-bertlv",                default-features = false }
+simrs-rijndael             = { path = "crates/simrs-rijndael",              default-features = false }
+simrs-comp128              = { path = "crates/simrs-comp128",               default-features = false }
+simrs-kdf                  = { path = "crates/simrs-kdf",                   default-features = false }
+simrs-ecies                = { path = "crates/simrs-ecies",                 default-features = false }
+simrs-milenage             = { path = "crates/simrs-milenage",              default-features = false }
+simrs-fs                   = { path = "crates/simrs-fs",                    default-features = false }
+simrs-pin                  = { path = "crates/simrs-pin",                   default-features = false }
+simrs-proactive            = { path = "crates/simrs-proactive",             default-features = false }
+simrs-gsm                  = { path = "crates/simrs-gsm",                   default-features = false }
+simrs-usim                 = { path = "crates/simrs-usim",                  default-features = false }
+simrs-sim                  = { path = "crates/simrs-sim",                   default-features = false }
+simrs-snapshot             = { path = "crates/simrs-snapshot",              default-features = false }
+simrs-redact               = { path = "crates/simrs-redact",                default-features = false }
+simrs-secret               = { path = "crates/simrs-secret",                default-features = false }
+simrs-sha256               = { path = "crates/simrs-sha256",                default-features = false }
+simrs-jcre                 = { path = "crates/simrs-jcre",                  default-features = false }
+
+# External dependencies
+getrandom = "0.2"
+proptest  = "1"
+
+[workspace.lints.rust]
+unsafe_code          = "forbid"
+missing_docs         = "warn"
+future_incompatible  = { level = "deny", priority = -1 }
+nonstandard_style    = { level = "deny", priority = -1 }
+
+[workspace.lints.clippy]
+pedantic               = { level = "warn", priority = -1 }
+nursery                = { level = "warn", priority = -1 }
+must_use_candidate     = "allow"
+module_name_repetitions = "allow"

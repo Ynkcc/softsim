@@ -1,0 +1,3932 @@
+终端机在文法中未使用
+
+    "float value"
+    "unknown character"
+
+
+语法
+
+    0 $accept: program $end
+
+    1 program: doc_comments package declarations ignore_doc_comments
+    2        | package declarations ignore_doc_comments
+
+    3 doc_comment: "doc comment"
+    4            | "multiline comment"
+
+    5 doc_comments: doc_comment
+    6             | doc_comments doc_comment
+
+    7 ignore_doc_comments: ε
+    8                    | doc_comments
+
+    9 valid_identifier: "identifier"
+
+   10 valid_type_name: "identifier"
+
+   11 opt_annotations: ε
+   12                | opt_annotations annotation
+
+   13 annotation: '@' "identifier" opt_annotation_params
+
+   14 opt_annotation_params: ε
+   15                      | '(' annotation_params ')'
+
+   16 annotation_params: annotation_param
+   17                  | annotation_params ',' annotation_param
+
+   18 annotation_param: "identifier" '=' annotation_string_value
+
+   19 annotation_string_value: "string literal"
+   20                        | '{' annotation_string_values '}'
+
+   21 annotation_string_values: "string literal"
+   22                         | annotation_string_values ',' "string literal"
+
+   23 error_stmt: error ';'
+
+   24 require_semicolon: ';'
+   25                  | ε
+
+   26 fqname: "fully-qualified name"
+   27       | valid_type_name
+
+   28 fqtype: fqname
+   29       | "type"
+
+   30 package: "keyword `package`" "fully-qualified name" require_semicolon
+   31        | error
+
+   32 import_stmt: "keyword `import`" "fully-qualified name" require_semicolon
+   33            | "keyword `import`" valid_type_name require_semicolon
+   34            | "keyword `import`" error_stmt
+
+   35 opt_extends: ε
+   36            | "keyword `extends`" fqtype
+
+   37 interface_declarations: ε
+   38                       | interface_declarations commentable_type_declaration
+   39                       | interface_declarations commentable_method_declaration
+
+   40 declarations: ε
+   41             | error_stmt
+   42             | declarations commentable_declaration
+
+   43 commentable_declaration: doc_comments type_declaration
+   44                        | type_declaration
+   45                        | ignore_doc_comments import_stmt
+
+   46 commentable_type_declaration: doc_comments type_declaration
+   47                             | type_declaration
+
+   48 type_declaration: opt_annotations type_declaration_body
+
+   49 type_declaration_body: named_struct_or_union_declaration require_semicolon
+   50                      | named_enum_declaration require_semicolon
+   51                      | typedef_declaration require_semicolon
+   52                      | interface_declaration require_semicolon
+
+   53 $@1: ε
+
+   54 interface_declaration: "keyword `interface`" valid_type_name opt_extends $@1 interface_declaration_body
+
+   55 interface_declaration_body: '{' interface_declarations ignore_doc_comments '}'
+
+   56 typedef_declaration: "keyword `typedef`" type valid_type_name
+
+   57 const_expr: "integer value"
+   58           | fqname
+   59           | fqname '#' "identifier"
+   60           | const_expr '?' const_expr ':' const_expr
+   61           | const_expr LOGICAL_OR const_expr
+   62           | const_expr LOGICAL_AND const_expr
+   63           | const_expr '|' const_expr
+   64           | const_expr '^' const_expr
+   65           | const_expr '&' const_expr
+   66           | const_expr EQUALITY const_expr
+   67           | const_expr NEQ const_expr
+   68           | const_expr '<' const_expr
+   69           | const_expr '>' const_expr
+   70           | const_expr LEQ const_expr
+   71           | const_expr GEQ const_expr
+   72           | const_expr LSHIFT const_expr
+   73           | const_expr RSHIFT const_expr
+   74           | const_expr '+' const_expr
+   75           | const_expr '-' const_expr
+   76           | const_expr '*' const_expr
+   77           | const_expr '/' const_expr
+   78           | const_expr '%' const_expr
+   79           | '+' const_expr
+   80           | '-' const_expr
+   81           | '!' const_expr
+   82           | '~' const_expr
+   83           | '(' const_expr ')'
+   84           | '(' error ')'
+
+   85 commentable_method_declaration: doc_comments method_declaration
+   86                               | method_declaration
+
+   87 method_declaration: error_stmt
+   88                   | opt_annotations valid_identifier '(' typed_vars ')' require_semicolon
+   89                   | opt_annotations "keyword `oneway`" valid_identifier '(' typed_vars ')' require_semicolon
+   90                   | opt_annotations valid_identifier '(' typed_vars ')' "keyword `generates`" '(' typed_vars ')' require_semicolon
+
+   91 typed_vars: ε
+   92           | non_empty_typed_vars
+
+   93 non_empty_typed_vars: typed_var
+   94                     | non_empty_typed_vars ',' typed_var
+
+   95 typed_var: ignore_doc_comments uncommented_typed_var
+
+   96 uncommented_typed_var: type valid_identifier ignore_doc_comments
+   97                      | type
+
+   98 struct_or_union_keyword: "keyword `struct`"
+   99                        | "keyword `union`"
+  100                        | "keyword `safe_union`"
+
+  101 $@2: ε
+
+  102 named_struct_or_union_declaration: struct_or_union_keyword valid_type_name $@2 struct_or_union_body
+
+  103 struct_or_union_body: '{' field_declarations ignore_doc_comments '}'
+
+  104 field_declarations: ε
+  105                   | field_declarations commentable_field_declaration
+
+  106 commentable_field_declaration: doc_comments field_declaration
+  107                              | field_declaration
+
+  108 field_declaration: error_stmt
+  109                  | type_or_inplace_compound_declaration valid_identifier require_semicolon
+  110                  | annotated_compound_declaration ';'
+
+  111 annotated_compound_declaration: opt_annotations compound_declaration
+
+  112 compound_declaration: named_struct_or_union_declaration
+  113                     | named_enum_declaration
+
+  114 enum_storage_type: ':' fqtype ignore_doc_comments
+  115                  | ε
+
+  116 $@3: ε
+
+  117 named_enum_declaration: "keyword `enum`" valid_type_name enum_storage_type $@3 enum_declaration_body
+
+  118 enum_declaration_body: '{' enum_values '}'
+  119                      | '{' enum_values ',' ignore_doc_comments '}'
+
+  120 commentable_enum_value: doc_comments enum_value ignore_doc_comments
+  121                       | enum_value
+
+  122 enum_value: valid_identifier
+  123           | valid_identifier '=' const_expr
+
+  124 enum_values: ε
+  125            | commentable_enum_value
+  126            | enum_values ',' commentable_enum_value
+  127            | error ',' commentable_enum_value
+  128            | enum_values ',' error ',' commentable_enum_value
+
+  129 array_type_base: fqtype
+  130                | "templated type" '<' type '>'
+  131                | "templated type" '<' "templated type" '<' type RSHIFT
+
+  132 array_type: array_type_base ignore_doc_comments '[' const_expr ']'
+  133           | array_type '[' const_expr ']'
+
+  134 type: array_type_base ignore_doc_comments
+  135     | array_type ignore_doc_comments
+  136     | "keyword `interface`" ignore_doc_comments
+
+  137 type_or_inplace_compound_declaration: type
+  138                                     | annotated_compound_declaration ignore_doc_comments
+
+
+终结语词，附有它们出现处的规则
+
+    $end (0) 0
+    '!' (33) 81
+    '#' (35) 59
+    '%' (37) 78
+    '&' (38) 65
+    '(' (40) 15 83 84 88 89 90
+    ')' (41) 15 83 84 88 89 90
+    '*' (42) 76
+    '+' (43) 74 79
+    ',' (44) 17 22 94 119 126 127 128
+    '-' (45) 75 80
+    '/' (47) 77
+    ':' (58) 60 114
+    ';' (59) 23 24 110
+    '<' (60) 68 130 131
+    '=' (61) 18 123
+    '>' (62) 69 130
+    '?' (63) 60
+    '@' (64) 13
+    '[' (91) 132 133
+    ']' (93) 132 133
+    '^' (94) 64
+    '{' (123) 20 55 103 118 119
+    '|' (124) 63
+    '}' (125) 20 55 103 118 119
+    '~' (126) 82
+    error <str> (256) 23 31 84 127 128
+    "multiline comment" <str> (258) 4
+    "doc comment" <str> (259) 3
+    "keyword `enum`" <void> (260) 117
+    "keyword `extends`" <void> (261) 36
+    "fully-qualified name" <str> (262) 26 30 32
+    "keyword `generates`" <void> (263) 90
+    "identifier" <str> (264) 9 10 13 18 59
+    "keyword `import`" <void> (265) 32 33 34
+    "integer value" <str> (266) 57
+    "float value" <str> (267)
+    "keyword `interface`" <void> (268) 54 136
+    "keyword `package`" <str> (269) 30
+    "type" <type> (270) 29
+    "keyword `struct`" <void> (271) 98
+    "string literal" <str> (272) 19 21 22
+    "keyword `typedef`" <void> (273) 56
+    "keyword `union`" <void> (274) 99
+    "keyword `safe_union`" <void> (275) 100
+    "templated type" <templatedType> (276) 130 131
+    "keyword `oneway`" <void> (277) 89
+    "unknown character" <str> (278)
+    LOGICAL_OR (279) 61
+    LOGICAL_AND (280) 62
+    EQUALITY (281) 66
+    NEQ (282) 67
+    LEQ (283) 70
+    GEQ (284) 71
+    LSHIFT (285) 72
+    RSHIFT (286) 73 131
+    UNARY_MINUS (287)
+    UNARY_PLUS (288)
+
+
+非终结语词，附有它们出现处的规则
+
+    $accept (59)
+        on left: 0
+    program (60)
+        on left: 1 2
+        on right: 0
+    doc_comment <docComment> (61)
+        on left: 3 4
+        on right: 5 6
+    doc_comments <docComment> (62)
+        on left: 5 6
+        on right: 1 6 8 43 46 85 106 120
+    ignore_doc_comments <docComment> (63)
+        on left: 7 8
+        on right: 1 2 45 55 95 96 103 114 119 120 132 134 135 136 138
+    valid_identifier <str> (64)
+        on left: 9
+        on right: 88 89 90 96 109 122 123
+    valid_type_name <str> (65)
+        on left: 10
+        on right: 27 33 54 56 102 117
+    opt_annotations <annotations> (66)
+        on left: 11 12
+        on right: 12 48 88 89 90 111
+    annotation <annotation> (67)
+        on left: 13
+        on right: 12
+    opt_annotation_params <annotationParams> (68)
+        on left: 14 15
+        on right: 13
+    annotation_params <annotationParams> (69)
+        on left: 16 17
+        on right: 15 17
+    annotation_param <annotationParam> (70)
+        on left: 18
+        on right: 16 17
+    annotation_string_value <stringVec> (71)
+        on left: 19 20
+        on right: 18
+    annotation_string_values <stringVec> (72)
+        on left: 21 22
+        on right: 20 22
+    error_stmt <str> (73)
+        on left: 23
+        on right: 34 41 87 108
+    require_semicolon (74)
+        on left: 24 25
+        on right: 30 32 33 49 50 51 52 88 89 90 109
+    fqname <fqName> (75)
+        on left: 26 27
+        on right: 28 58 59
+    fqtype <referenceToType> (76)
+        on left: 28 29
+        on right: 36 114 129
+    package <str> (77)
+        on left: 30 31
+        on right: 1 2
+    import_stmt (78)
+        on left: 32 33 34
+        on right: 45
+    opt_extends <referenceToType> (79)
+        on left: 35 36
+        on right: 54
+    interface_declarations (80)
+        on left: 37 38 39
+        on right: 38 39 55
+    declarations (81)
+        on left: 40 41 42
+        on right: 1 2 42
+    commentable_declaration (82)
+        on left: 43 44 45
+        on right: 42
+    commentable_type_declaration <type> (83)
+        on left: 46 47
+        on right: 38
+    type_declaration <type> (84)
+        on left: 48
+        on right: 43 44 46 47
+    type_declaration_body <type> (85)
+        on left: 49 50 51 52
+        on right: 48
+    interface_declaration <type> (86)
+        on left: 54
+        on right: 52
+    $@1 (87)
+        on left: 53
+        on right: 54
+    interface_declaration_body (88)
+        on left: 55
+        on right: 54
+    typedef_declaration <type> (89)
+        on left: 56
+        on right: 51
+    const_expr <constantExpression> (90)
+        on left: 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 81 82 83 84
+        on right: 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 81 82 83 123 132 133
+    commentable_method_declaration <method> (91)
+        on left: 85 86
+        on right: 39
+    method_declaration <method> (92)
+        on left: 87 88 89 90
+        on right: 85 86
+    typed_vars <typedVars> (93)
+        on left: 91 92
+        on right: 88 89 90
+    non_empty_typed_vars <typedVars> (94)
+        on left: 93 94
+        on right: 92 94
+    typed_var <typedVar> (95)
+        on left: 95
+        on right: 93 94
+    uncommented_typed_var <typedVar> (96)
+        on left: 96 97
+        on right: 95
+    struct_or_union_keyword <compoundStyle> (97)
+        on left: 98 99 100
+        on right: 102
+    named_struct_or_union_declaration <type> (98)
+        on left: 102
+        on right: 49 112
+    $@2 (99)
+        on left: 101
+        on right: 102
+    struct_or_union_body <fields> (100)
+        on left: 103
+        on right: 102
+    field_declarations <fields> (101)
+        on left: 104 105
+        on right: 103 105
+    commentable_field_declaration <docCommentable> (102)
+        on left: 106 107
+        on right: 105
+    field_declaration <docCommentable> (103)
+        on left: 108 109 110
+        on right: 106 107
+    annotated_compound_declaration <type> (104)
+        on left: 111
+        on right: 110 138
+    compound_declaration <type> (105)
+        on left: 112 113
+        on right: 111
+    enum_storage_type <referenceToType> (106)
+        on left: 114 115
+        on right: 117
+    named_enum_declaration <type> (107)
+        on left: 117
+        on right: 50 113
+    $@3 (108)
+        on left: 116
+        on right: 117
+    enum_declaration_body <enumValues> (109)
+        on left: 118 119
+        on right: 117
+    commentable_enum_value <enumValue> (110)
+        on left: 120 121
+        on right: 125 126 127 128
+    enum_value <enumValue> (111)
+        on left: 122 123
+        on right: 120 121
+    enum_values <enumValues> (112)
+        on left: 124 125 126 127 128
+        on right: 118 119 126 128
+    array_type_base <referenceToType> (113)
+        on left: 129 130 131
+        on right: 132 134
+    array_type <arrayType> (114)
+        on left: 132 133
+        on right: 133 135
+    type <referenceToType> (115)
+        on left: 134 135 136
+        on right: 56 96 97 130 131 137
+    type_or_inplace_compound_declaration <referenceToType> (116)
+        on left: 137 138
+        on right: 109
+
+
+状态 0
+
+    0 $accept: • program $end
+
+    error                偏移，并进入状态 1
+    "multiline comment"  偏移，并进入状态 2
+    "doc comment"        偏移，并进入状态 3
+    "keyword `package`"  偏移，并进入状态 4
+
+    program       转到状态 5
+    doc_comment   转到状态 6
+    doc_comments  转到状态 7
+    package       转到状态 8
+
+
+状态 1
+
+   31 package: error •
+
+    $default  使用规则 31 以归约 (package)
+
+
+状态 2
+
+    4 doc_comment: "multiline comment" •
+
+    $default  使用规则 4 以归约 (doc_comment)
+
+
+状态 3
+
+    3 doc_comment: "doc comment" •
+
+    $default  使用规则 3 以归约 (doc_comment)
+
+
+状态 4
+
+   30 package: "keyword `package`" • "fully-qualified name" require_semicolon
+
+    "fully-qualified name"  偏移，并进入状态 9
+
+
+状态 5
+
+    0 $accept: program • $end
+
+    $end  偏移，并进入状态 10
+
+
+状态 6
+
+    5 doc_comments: doc_comment •
+
+    $default  使用规则 5 以归约 (doc_comments)
+
+
+状态 7
+
+    1 program: doc_comments • package declarations ignore_doc_comments
+    6 doc_comments: doc_comments • doc_comment
+
+    error                偏移，并进入状态 1
+    "multiline comment"  偏移，并进入状态 2
+    "doc comment"        偏移，并进入状态 3
+    "keyword `package`"  偏移，并进入状态 4
+
+    doc_comment  转到状态 11
+    package      转到状态 12
+
+
+状态 8
+
+    2 program: package • declarations ignore_doc_comments
+
+    error  偏移，并进入状态 13
+
+    $end                    使用规则 40 以归约 (declarations)
+    "multiline comment"     使用规则 40 以归约 (declarations)
+    "doc comment"           使用规则 40 以归约 (declarations)
+    "keyword `enum`"        使用规则 40 以归约 (declarations)
+    "keyword `import`"      使用规则 40 以归约 (declarations)
+    "keyword `interface`"   使用规则 40 以归约 (declarations)
+    "keyword `struct`"      使用规则 40 以归约 (declarations)
+    "keyword `typedef`"     使用规则 40 以归约 (declarations)
+    "keyword `union`"       使用规则 40 以归约 (declarations)
+    "keyword `safe_union`"  使用规则 40 以归约 (declarations)
+    '@'                     使用规则 40 以归约 (declarations)
+
+    error_stmt    转到状态 14
+    declarations  转到状态 15
+
+
+状态 9
+
+   30 package: "keyword `package`" "fully-qualified name" • require_semicolon
+
+    ';'  偏移，并进入状态 16
+
+    $default  使用规则 25 以归约 (require_semicolon)
+
+    require_semicolon  转到状态 17
+
+
+状态 10
+
+    0 $accept: program $end •
+
+    $default  接受
+
+
+状态 11
+
+    6 doc_comments: doc_comments doc_comment •
+
+    $default  使用规则 6 以归约 (doc_comments)
+
+
+状态 12
+
+    1 program: doc_comments package • declarations ignore_doc_comments
+
+    error  偏移，并进入状态 13
+
+    $end                    使用规则 40 以归约 (declarations)
+    "multiline comment"     使用规则 40 以归约 (declarations)
+    "doc comment"           使用规则 40 以归约 (declarations)
+    "keyword `enum`"        使用规则 40 以归约 (declarations)
+    "keyword `import`"      使用规则 40 以归约 (declarations)
+    "keyword `interface`"   使用规则 40 以归约 (declarations)
+    "keyword `struct`"      使用规则 40 以归约 (declarations)
+    "keyword `typedef`"     使用规则 40 以归约 (declarations)
+    "keyword `union`"       使用规则 40 以归约 (declarations)
+    "keyword `safe_union`"  使用规则 40 以归约 (declarations)
+    '@'                     使用规则 40 以归约 (declarations)
+
+    error_stmt    转到状态 14
+    declarations  转到状态 18
+
+
+状态 13
+
+   23 error_stmt: error • ';'
+
+    ';'  偏移，并进入状态 19
+
+
+状态 14
+
+   41 declarations: error_stmt •
+
+    $default  使用规则 41 以归约 (declarations)
+
+
+状态 15
+
+    2 program: package declarations • ignore_doc_comments
+   42 declarations: declarations • commentable_declaration
+
+    "multiline comment"  偏移，并进入状态 2
+    "doc comment"        偏移，并进入状态 3
+
+    $end                使用规则 7 以归约 (ignore_doc_comments)
+    "keyword `import`"  使用规则 7 以归约 (ignore_doc_comments)
+    $default            使用规则 11 以归约 (opt_annotations)
+
+    doc_comment              转到状态 6
+    doc_comments             转到状态 20
+    ignore_doc_comments      转到状态 21
+    opt_annotations          转到状态 22
+    commentable_declaration  转到状态 23
+    type_declaration         转到状态 24
+
+
+状态 16
+
+   24 require_semicolon: ';' •
+
+    $default  使用规则 24 以归约 (require_semicolon)
+
+
+状态 17
+
+   30 package: "keyword `package`" "fully-qualified name" require_semicolon •
+
+    $default  使用规则 30 以归约 (package)
+
+
+状态 18
+
+    1 program: doc_comments package declarations • ignore_doc_comments
+   42 declarations: declarations • commentable_declaration
+
+    "multiline comment"  偏移，并进入状态 2
+    "doc comment"        偏移，并进入状态 3
+
+    $end                使用规则 7 以归约 (ignore_doc_comments)
+    "keyword `import`"  使用规则 7 以归约 (ignore_doc_comments)
+    $default            使用规则 11 以归约 (opt_annotations)
+
+    doc_comment              转到状态 6
+    doc_comments             转到状态 20
+    ignore_doc_comments      转到状态 25
+    opt_annotations          转到状态 22
+    commentable_declaration  转到状态 23
+    type_declaration         转到状态 24
+
+
+状态 19
+
+   23 error_stmt: error ';' •
+
+    $default  使用规则 23 以归约 (error_stmt)
+
+
+状态 20
+
+    6 doc_comments: doc_comments • doc_comment
+    8 ignore_doc_comments: doc_comments •
+   43 commentable_declaration: doc_comments • type_declaration
+
+    "multiline comment"  偏移，并进入状态 2
+    "doc comment"        偏移，并进入状态 3
+
+    $end                使用规则 8 以归约 (ignore_doc_comments)
+    "keyword `import`"  使用规则 8 以归约 (ignore_doc_comments)
+    $default            使用规则 11 以归约 (opt_annotations)
+
+    doc_comment       转到状态 11
+    opt_annotations   转到状态 22
+    type_declaration  转到状态 26
+
+
+状态 21
+
+    2 program: package declarations ignore_doc_comments •
+   45 commentable_declaration: ignore_doc_comments • import_stmt
+
+    "keyword `import`"  偏移，并进入状态 27
+
+    $default  使用规则 2 以归约 (program)
+
+    import_stmt  转到状态 28
+
+
+状态 22
+
+   12 opt_annotations: opt_annotations • annotation
+   48 type_declaration: opt_annotations • type_declaration_body
+
+    "keyword `enum`"        偏移，并进入状态 29
+    "keyword `interface`"   偏移，并进入状态 30
+    "keyword `struct`"      偏移，并进入状态 31
+    "keyword `typedef`"     偏移，并进入状态 32
+    "keyword `union`"       偏移，并进入状态 33
+    "keyword `safe_union`"  偏移，并进入状态 34
+    '@'                     偏移，并进入状态 35
+
+    annotation                         转到状态 36
+    type_declaration_body              转到状态 37
+    interface_declaration              转到状态 38
+    typedef_declaration                转到状态 39
+    struct_or_union_keyword            转到状态 40
+    named_struct_or_union_declaration  转到状态 41
+    named_enum_declaration             转到状态 42
+
+
+状态 23
+
+   42 declarations: declarations commentable_declaration •
+
+    $default  使用规则 42 以归约 (declarations)
+
+
+状态 24
+
+   44 commentable_declaration: type_declaration •
+
+    $default  使用规则 44 以归约 (commentable_declaration)
+
+
+状态 25
+
+    1 program: doc_comments package declarations ignore_doc_comments •
+   45 commentable_declaration: ignore_doc_comments • import_stmt
+
+    "keyword `import`"  偏移，并进入状态 27
+
+    $default  使用规则 1 以归约 (program)
+
+    import_stmt  转到状态 28
+
+
+状态 26
+
+   43 commentable_declaration: doc_comments type_declaration •
+
+    $default  使用规则 43 以归约 (commentable_declaration)
+
+
+状态 27
+
+   32 import_stmt: "keyword `import`" • "fully-qualified name" require_semicolon
+   33            | "keyword `import`" • valid_type_name require_semicolon
+   34            | "keyword `import`" • error_stmt
+
+    error                   偏移，并进入状态 13
+    "fully-qualified name"  偏移，并进入状态 43
+    "identifier"            偏移，并进入状态 44
+
+    valid_type_name  转到状态 45
+    error_stmt       转到状态 46
+
+
+状态 28
+
+   45 commentable_declaration: ignore_doc_comments import_stmt •
+
+    $default  使用规则 45 以归约 (commentable_declaration)
+
+
+状态 29
+
+  117 named_enum_declaration: "keyword `enum`" • valid_type_name enum_storage_type $@3 enum_declaration_body
+
+    "identifier"  偏移，并进入状态 44
+
+    valid_type_name  转到状态 47
+
+
+状态 30
+
+   54 interface_declaration: "keyword `interface`" • valid_type_name opt_extends $@1 interface_declaration_body
+
+    "identifier"  偏移，并进入状态 44
+
+    valid_type_name  转到状态 48
+
+
+状态 31
+
+   98 struct_or_union_keyword: "keyword `struct`" •
+
+    $default  使用规则 98 以归约 (struct_or_union_keyword)
+
+
+状态 32
+
+   56 typedef_declaration: "keyword `typedef`" • type valid_type_name
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "keyword `interface`"   偏移，并进入状态 50
+    "type"                  偏移，并进入状态 51
+    "templated type"        偏移，并进入状态 52
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 54
+    fqtype           转到状态 55
+    array_type_base  转到状态 56
+    array_type       转到状态 57
+    type             转到状态 58
+
+
+状态 33
+
+   99 struct_or_union_keyword: "keyword `union`" •
+
+    $default  使用规则 99 以归约 (struct_or_union_keyword)
+
+
+状态 34
+
+  100 struct_or_union_keyword: "keyword `safe_union`" •
+
+    $default  使用规则 100 以归约 (struct_or_union_keyword)
+
+
+状态 35
+
+   13 annotation: '@' • "identifier" opt_annotation_params
+
+    "identifier"  偏移，并进入状态 59
+
+
+状态 36
+
+   12 opt_annotations: opt_annotations annotation •
+
+    $default  使用规则 12 以归约 (opt_annotations)
+
+
+状态 37
+
+   48 type_declaration: opt_annotations type_declaration_body •
+
+    $default  使用规则 48 以归约 (type_declaration)
+
+
+状态 38
+
+   52 type_declaration_body: interface_declaration • require_semicolon
+
+    ';'  偏移，并进入状态 16
+
+    $default  使用规则 25 以归约 (require_semicolon)
+
+    require_semicolon  转到状态 60
+
+
+状态 39
+
+   51 type_declaration_body: typedef_declaration • require_semicolon
+
+    ';'  偏移，并进入状态 16
+
+    $default  使用规则 25 以归约 (require_semicolon)
+
+    require_semicolon  转到状态 61
+
+
+状态 40
+
+  102 named_struct_or_union_declaration: struct_or_union_keyword • valid_type_name $@2 struct_or_union_body
+
+    "identifier"  偏移，并进入状态 44
+
+    valid_type_name  转到状态 62
+
+
+状态 41
+
+   49 type_declaration_body: named_struct_or_union_declaration • require_semicolon
+
+    ';'  偏移，并进入状态 16
+
+    $default  使用规则 25 以归约 (require_semicolon)
+
+    require_semicolon  转到状态 63
+
+
+状态 42
+
+   50 type_declaration_body: named_enum_declaration • require_semicolon
+
+    ';'  偏移，并进入状态 16
+
+    $default  使用规则 25 以归约 (require_semicolon)
+
+    require_semicolon  转到状态 64
+
+
+状态 43
+
+   32 import_stmt: "keyword `import`" "fully-qualified name" • require_semicolon
+
+    ';'  偏移，并进入状态 16
+
+    $default  使用规则 25 以归约 (require_semicolon)
+
+    require_semicolon  转到状态 65
+
+
+状态 44
+
+   10 valid_type_name: "identifier" •
+
+    $default  使用规则 10 以归约 (valid_type_name)
+
+
+状态 45
+
+   33 import_stmt: "keyword `import`" valid_type_name • require_semicolon
+
+    ';'  偏移，并进入状态 16
+
+    $default  使用规则 25 以归约 (require_semicolon)
+
+    require_semicolon  转到状态 66
+
+
+状态 46
+
+   34 import_stmt: "keyword `import`" error_stmt •
+
+    $default  使用规则 34 以归约 (import_stmt)
+
+
+状态 47
+
+  117 named_enum_declaration: "keyword `enum`" valid_type_name • enum_storage_type $@3 enum_declaration_body
+
+    ':'  偏移，并进入状态 67
+
+    $default  使用规则 115 以归约 (enum_storage_type)
+
+    enum_storage_type  转到状态 68
+
+
+状态 48
+
+   54 interface_declaration: "keyword `interface`" valid_type_name • opt_extends $@1 interface_declaration_body
+
+    "keyword `extends`"  偏移，并进入状态 69
+
+    $default  使用规则 35 以归约 (opt_extends)
+
+    opt_extends  转到状态 70
+
+
+状态 49
+
+   26 fqname: "fully-qualified name" •
+
+    $default  使用规则 26 以归约 (fqname)
+
+
+状态 50
+
+  136 type: "keyword `interface`" • ignore_doc_comments
+
+    "multiline comment"  偏移，并进入状态 2
+    "doc comment"        偏移，并进入状态 3
+
+    $default  使用规则 7 以归约 (ignore_doc_comments)
+
+    doc_comment          转到状态 6
+    doc_comments         转到状态 71
+    ignore_doc_comments  转到状态 72
+
+
+状态 51
+
+   29 fqtype: "type" •
+
+    $default  使用规则 29 以归约 (fqtype)
+
+
+状态 52
+
+  130 array_type_base: "templated type" • '<' type '>'
+  131                | "templated type" • '<' "templated type" '<' type RSHIFT
+
+    '<'  偏移，并进入状态 73
+
+
+状态 53
+
+   27 fqname: valid_type_name •
+
+    $default  使用规则 27 以归约 (fqname)
+
+
+状态 54
+
+   28 fqtype: fqname •
+
+    $default  使用规则 28 以归约 (fqtype)
+
+
+状态 55
+
+  129 array_type_base: fqtype •
+
+    $default  使用规则 129 以归约 (array_type_base)
+
+
+状态 56
+
+  132 array_type: array_type_base • ignore_doc_comments '[' const_expr ']'
+  134 type: array_type_base • ignore_doc_comments
+
+    "multiline comment"  偏移，并进入状态 2
+    "doc comment"        偏移，并进入状态 3
+
+    $default  使用规则 7 以归约 (ignore_doc_comments)
+
+    doc_comment          转到状态 6
+    doc_comments         转到状态 71
+    ignore_doc_comments  转到状态 74
+
+
+状态 57
+
+  133 array_type: array_type • '[' const_expr ']'
+  135 type: array_type • ignore_doc_comments
+
+    "multiline comment"  偏移，并进入状态 2
+    "doc comment"        偏移，并进入状态 3
+    '['                  偏移，并进入状态 75
+
+    $default  使用规则 7 以归约 (ignore_doc_comments)
+
+    doc_comment          转到状态 6
+    doc_comments         转到状态 71
+    ignore_doc_comments  转到状态 76
+
+
+状态 58
+
+   56 typedef_declaration: "keyword `typedef`" type • valid_type_name
+
+    "identifier"  偏移，并进入状态 44
+
+    valid_type_name  转到状态 77
+
+
+状态 59
+
+   13 annotation: '@' "identifier" • opt_annotation_params
+
+    '('  偏移，并进入状态 78
+
+    $default  使用规则 14 以归约 (opt_annotation_params)
+
+    opt_annotation_params  转到状态 79
+
+
+状态 60
+
+   52 type_declaration_body: interface_declaration require_semicolon •
+
+    $default  使用规则 52 以归约 (type_declaration_body)
+
+
+状态 61
+
+   51 type_declaration_body: typedef_declaration require_semicolon •
+
+    $default  使用规则 51 以归约 (type_declaration_body)
+
+
+状态 62
+
+  102 named_struct_or_union_declaration: struct_or_union_keyword valid_type_name • $@2 struct_or_union_body
+
+    $default  使用规则 101 以归约 ($@2)
+
+    $@2  转到状态 80
+
+
+状态 63
+
+   49 type_declaration_body: named_struct_or_union_declaration require_semicolon •
+
+    $default  使用规则 49 以归约 (type_declaration_body)
+
+
+状态 64
+
+   50 type_declaration_body: named_enum_declaration require_semicolon •
+
+    $default  使用规则 50 以归约 (type_declaration_body)
+
+
+状态 65
+
+   32 import_stmt: "keyword `import`" "fully-qualified name" require_semicolon •
+
+    $default  使用规则 32 以归约 (import_stmt)
+
+
+状态 66
+
+   33 import_stmt: "keyword `import`" valid_type_name require_semicolon •
+
+    $default  使用规则 33 以归约 (import_stmt)
+
+
+状态 67
+
+  114 enum_storage_type: ':' • fqtype ignore_doc_comments
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "type"                  偏移，并进入状态 51
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 54
+    fqtype           转到状态 81
+
+
+状态 68
+
+  117 named_enum_declaration: "keyword `enum`" valid_type_name enum_storage_type • $@3 enum_declaration_body
+
+    $default  使用规则 116 以归约 ($@3)
+
+    $@3  转到状态 82
+
+
+状态 69
+
+   36 opt_extends: "keyword `extends`" • fqtype
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "type"                  偏移，并进入状态 51
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 54
+    fqtype           转到状态 83
+
+
+状态 70
+
+   54 interface_declaration: "keyword `interface`" valid_type_name opt_extends • $@1 interface_declaration_body
+
+    $default  使用规则 53 以归约 ($@1)
+
+    $@1  转到状态 84
+
+
+状态 71
+
+    6 doc_comments: doc_comments • doc_comment
+    8 ignore_doc_comments: doc_comments •
+
+    "multiline comment"  偏移，并进入状态 2
+    "doc comment"        偏移，并进入状态 3
+
+    $default  使用规则 8 以归约 (ignore_doc_comments)
+
+    doc_comment  转到状态 11
+
+
+状态 72
+
+  136 type: "keyword `interface`" ignore_doc_comments •
+
+    $default  使用规则 136 以归约 (type)
+
+
+状态 73
+
+  130 array_type_base: "templated type" '<' • type '>'
+  131                | "templated type" '<' • "templated type" '<' type RSHIFT
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "keyword `interface`"   偏移，并进入状态 50
+    "type"                  偏移，并进入状态 51
+    "templated type"        偏移，并进入状态 85
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 54
+    fqtype           转到状态 55
+    array_type_base  转到状态 56
+    array_type       转到状态 57
+    type             转到状态 86
+
+
+状态 74
+
+  132 array_type: array_type_base ignore_doc_comments • '[' const_expr ']'
+  134 type: array_type_base ignore_doc_comments •
+
+    '['  偏移，并进入状态 87
+
+    $default  使用规则 134 以归约 (type)
+
+
+状态 75
+
+  133 array_type: array_type '[' • const_expr ']'
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "integer value"         偏移，并进入状态 88
+    '+'                     偏移，并进入状态 89
+    '-'                     偏移，并进入状态 90
+    '!'                     偏移，并进入状态 91
+    '~'                     偏移，并进入状态 92
+    '('                     偏移，并进入状态 93
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 94
+    const_expr       转到状态 95
+
+
+状态 76
+
+  135 type: array_type ignore_doc_comments •
+
+    $default  使用规则 135 以归约 (type)
+
+
+状态 77
+
+   56 typedef_declaration: "keyword `typedef`" type valid_type_name •
+
+    $default  使用规则 56 以归约 (typedef_declaration)
+
+
+状态 78
+
+   15 opt_annotation_params: '(' • annotation_params ')'
+
+    "identifier"  偏移，并进入状态 96
+
+    annotation_params  转到状态 97
+    annotation_param   转到状态 98
+
+
+状态 79
+
+   13 annotation: '@' "identifier" opt_annotation_params •
+
+    $default  使用规则 13 以归约 (annotation)
+
+
+状态 80
+
+  102 named_struct_or_union_declaration: struct_or_union_keyword valid_type_name $@2 • struct_or_union_body
+
+    '{'  偏移，并进入状态 99
+
+    struct_or_union_body  转到状态 100
+
+
+状态 81
+
+  114 enum_storage_type: ':' fqtype • ignore_doc_comments
+
+    "multiline comment"  偏移，并进入状态 2
+    "doc comment"        偏移，并进入状态 3
+
+    $default  使用规则 7 以归约 (ignore_doc_comments)
+
+    doc_comment          转到状态 6
+    doc_comments         转到状态 71
+    ignore_doc_comments  转到状态 101
+
+
+状态 82
+
+  117 named_enum_declaration: "keyword `enum`" valid_type_name enum_storage_type $@3 • enum_declaration_body
+
+    '{'  偏移，并进入状态 102
+
+    enum_declaration_body  转到状态 103
+
+
+状态 83
+
+   36 opt_extends: "keyword `extends`" fqtype •
+
+    $default  使用规则 36 以归约 (opt_extends)
+
+
+状态 84
+
+   54 interface_declaration: "keyword `interface`" valid_type_name opt_extends $@1 • interface_declaration_body
+
+    '{'  偏移，并进入状态 104
+
+    interface_declaration_body  转到状态 105
+
+
+状态 85
+
+  130 array_type_base: "templated type" • '<' type '>'
+  131                | "templated type" • '<' "templated type" '<' type RSHIFT
+  131                | "templated type" '<' "templated type" • '<' type RSHIFT
+
+    '<'  偏移，并进入状态 106
+
+
+状态 86
+
+  130 array_type_base: "templated type" '<' type • '>'
+
+    '>'  偏移，并进入状态 107
+
+
+状态 87
+
+  132 array_type: array_type_base ignore_doc_comments '[' • const_expr ']'
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "integer value"         偏移，并进入状态 88
+    '+'                     偏移，并进入状态 89
+    '-'                     偏移，并进入状态 90
+    '!'                     偏移，并进入状态 91
+    '~'                     偏移，并进入状态 92
+    '('                     偏移，并进入状态 93
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 94
+    const_expr       转到状态 108
+
+
+状态 88
+
+   57 const_expr: "integer value" •
+
+    $default  使用规则 57 以归约 (const_expr)
+
+
+状态 89
+
+   79 const_expr: '+' • const_expr
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "integer value"         偏移，并进入状态 88
+    '+'                     偏移，并进入状态 89
+    '-'                     偏移，并进入状态 90
+    '!'                     偏移，并进入状态 91
+    '~'                     偏移，并进入状态 92
+    '('                     偏移，并进入状态 93
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 94
+    const_expr       转到状态 109
+
+
+状态 90
+
+   80 const_expr: '-' • const_expr
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "integer value"         偏移，并进入状态 88
+    '+'                     偏移，并进入状态 89
+    '-'                     偏移，并进入状态 90
+    '!'                     偏移，并进入状态 91
+    '~'                     偏移，并进入状态 92
+    '('                     偏移，并进入状态 93
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 94
+    const_expr       转到状态 110
+
+
+状态 91
+
+   81 const_expr: '!' • const_expr
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "integer value"         偏移，并进入状态 88
+    '+'                     偏移，并进入状态 89
+    '-'                     偏移，并进入状态 90
+    '!'                     偏移，并进入状态 91
+    '~'                     偏移，并进入状态 92
+    '('                     偏移，并进入状态 93
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 94
+    const_expr       转到状态 111
+
+
+状态 92
+
+   82 const_expr: '~' • const_expr
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "integer value"         偏移，并进入状态 88
+    '+'                     偏移，并进入状态 89
+    '-'                     偏移，并进入状态 90
+    '!'                     偏移，并进入状态 91
+    '~'                     偏移，并进入状态 92
+    '('                     偏移，并进入状态 93
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 94
+    const_expr       转到状态 112
+
+
+状态 93
+
+   83 const_expr: '(' • const_expr ')'
+   84           | '(' • error ')'
+
+    error                   偏移，并进入状态 113
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "integer value"         偏移，并进入状态 88
+    '+'                     偏移，并进入状态 89
+    '-'                     偏移，并进入状态 90
+    '!'                     偏移，并进入状态 91
+    '~'                     偏移，并进入状态 92
+    '('                     偏移，并进入状态 93
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 94
+    const_expr       转到状态 114
+
+
+状态 94
+
+   58 const_expr: fqname •
+   59           | fqname • '#' "identifier"
+
+    '#'  偏移，并进入状态 115
+
+    $default  使用规则 58 以归约 (const_expr)
+
+
+状态 95
+
+   60 const_expr: const_expr • '?' const_expr ':' const_expr
+   61           | const_expr • LOGICAL_OR const_expr
+   62           | const_expr • LOGICAL_AND const_expr
+   63           | const_expr • '|' const_expr
+   64           | const_expr • '^' const_expr
+   65           | const_expr • '&' const_expr
+   66           | const_expr • EQUALITY const_expr
+   67           | const_expr • NEQ const_expr
+   68           | const_expr • '<' const_expr
+   69           | const_expr • '>' const_expr
+   70           | const_expr • LEQ const_expr
+   71           | const_expr • GEQ const_expr
+   72           | const_expr • LSHIFT const_expr
+   73           | const_expr • RSHIFT const_expr
+   74           | const_expr • '+' const_expr
+   75           | const_expr • '-' const_expr
+   76           | const_expr • '*' const_expr
+   77           | const_expr • '/' const_expr
+   78           | const_expr • '%' const_expr
+  133 array_type: array_type '[' const_expr • ']'
+
+    '?'          偏移，并进入状态 116
+    LOGICAL_OR   偏移，并进入状态 117
+    LOGICAL_AND  偏移，并进入状态 118
+    '|'          偏移，并进入状态 119
+    '^'          偏移，并进入状态 120
+    '&'          偏移，并进入状态 121
+    EQUALITY     偏移，并进入状态 122
+    NEQ          偏移，并进入状态 123
+    '<'          偏移，并进入状态 124
+    '>'          偏移，并进入状态 125
+    LEQ          偏移，并进入状态 126
+    GEQ          偏移，并进入状态 127
+    LSHIFT       偏移，并进入状态 128
+    RSHIFT       偏移，并进入状态 129
+    '+'          偏移，并进入状态 130
+    '-'          偏移，并进入状态 131
+    '*'          偏移，并进入状态 132
+    '/'          偏移，并进入状态 133
+    '%'          偏移，并进入状态 134
+    ']'          偏移，并进入状态 135
+
+
+状态 96
+
+   18 annotation_param: "identifier" • '=' annotation_string_value
+
+    '='  偏移，并进入状态 136
+
+
+状态 97
+
+   15 opt_annotation_params: '(' annotation_params • ')'
+   17 annotation_params: annotation_params • ',' annotation_param
+
+    ')'  偏移，并进入状态 137
+    ','  偏移，并进入状态 138
+
+
+状态 98
+
+   16 annotation_params: annotation_param •
+
+    $default  使用规则 16 以归约 (annotation_params)
+
+
+状态 99
+
+  103 struct_or_union_body: '{' • field_declarations ignore_doc_comments '}'
+
+    $default  使用规则 104 以归约 (field_declarations)
+
+    field_declarations  转到状态 139
+
+
+状态 100
+
+  102 named_struct_or_union_declaration: struct_or_union_keyword valid_type_name $@2 struct_or_union_body •
+
+    $default  使用规则 102 以归约 (named_struct_or_union_declaration)
+
+
+状态 101
+
+  114 enum_storage_type: ':' fqtype ignore_doc_comments •
+
+    $default  使用规则 114 以归约 (enum_storage_type)
+
+
+状态 102
+
+  118 enum_declaration_body: '{' • enum_values '}'
+  119                      | '{' • enum_values ',' ignore_doc_comments '}'
+
+    error                偏移，并进入状态 140
+    "multiline comment"  偏移，并进入状态 2
+    "doc comment"        偏移，并进入状态 3
+    "identifier"         偏移，并进入状态 141
+
+    ','  使用规则 124 以归约 (enum_values)
+    '}'  使用规则 124 以归约 (enum_values)
+
+    doc_comment             转到状态 6
+    doc_comments            转到状态 142
+    valid_identifier        转到状态 143
+    commentable_enum_value  转到状态 144
+    enum_value              转到状态 145
+    enum_values             转到状态 146
+
+
+状态 103
+
+  117 named_enum_declaration: "keyword `enum`" valid_type_name enum_storage_type $@3 enum_declaration_body •
+
+    $default  使用规则 117 以归约 (named_enum_declaration)
+
+
+状态 104
+
+   55 interface_declaration_body: '{' • interface_declarations ignore_doc_comments '}'
+
+    $default  使用规则 37 以归约 (interface_declarations)
+
+    interface_declarations  转到状态 147
+
+
+状态 105
+
+   54 interface_declaration: "keyword `interface`" valid_type_name opt_extends $@1 interface_declaration_body •
+
+    $default  使用规则 54 以归约 (interface_declaration)
+
+
+状态 106
+
+  130 array_type_base: "templated type" '<' • type '>'
+  131                | "templated type" '<' • "templated type" '<' type RSHIFT
+  131                | "templated type" '<' "templated type" '<' • type RSHIFT
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "keyword `interface`"   偏移，并进入状态 50
+    "type"                  偏移，并进入状态 51
+    "templated type"        偏移，并进入状态 85
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 54
+    fqtype           转到状态 55
+    array_type_base  转到状态 56
+    array_type       转到状态 57
+    type             转到状态 148
+
+
+状态 107
+
+  130 array_type_base: "templated type" '<' type '>' •
+
+    $default  使用规则 130 以归约 (array_type_base)
+
+
+状态 108
+
+   60 const_expr: const_expr • '?' const_expr ':' const_expr
+   61           | const_expr • LOGICAL_OR const_expr
+   62           | const_expr • LOGICAL_AND const_expr
+   63           | const_expr • '|' const_expr
+   64           | const_expr • '^' const_expr
+   65           | const_expr • '&' const_expr
+   66           | const_expr • EQUALITY const_expr
+   67           | const_expr • NEQ const_expr
+   68           | const_expr • '<' const_expr
+   69           | const_expr • '>' const_expr
+   70           | const_expr • LEQ const_expr
+   71           | const_expr • GEQ const_expr
+   72           | const_expr • LSHIFT const_expr
+   73           | const_expr • RSHIFT const_expr
+   74           | const_expr • '+' const_expr
+   75           | const_expr • '-' const_expr
+   76           | const_expr • '*' const_expr
+   77           | const_expr • '/' const_expr
+   78           | const_expr • '%' const_expr
+  132 array_type: array_type_base ignore_doc_comments '[' const_expr • ']'
+
+    '?'          偏移，并进入状态 116
+    LOGICAL_OR   偏移，并进入状态 117
+    LOGICAL_AND  偏移，并进入状态 118
+    '|'          偏移，并进入状态 119
+    '^'          偏移，并进入状态 120
+    '&'          偏移，并进入状态 121
+    EQUALITY     偏移，并进入状态 122
+    NEQ          偏移，并进入状态 123
+    '<'          偏移，并进入状态 124
+    '>'          偏移，并进入状态 125
+    LEQ          偏移，并进入状态 126
+    GEQ          偏移，并进入状态 127
+    LSHIFT       偏移，并进入状态 128
+    RSHIFT       偏移，并进入状态 129
+    '+'          偏移，并进入状态 130
+    '-'          偏移，并进入状态 131
+    '*'          偏移，并进入状态 132
+    '/'          偏移，并进入状态 133
+    '%'          偏移，并进入状态 134
+    ']'          偏移，并进入状态 149
+
+
+状态 109
+
+   60 const_expr: const_expr • '?' const_expr ':' const_expr
+   61           | const_expr • LOGICAL_OR const_expr
+   62           | const_expr • LOGICAL_AND const_expr
+   63           | const_expr • '|' const_expr
+   64           | const_expr • '^' const_expr
+   65           | const_expr • '&' const_expr
+   66           | const_expr • EQUALITY const_expr
+   67           | const_expr • NEQ const_expr
+   68           | const_expr • '<' const_expr
+   69           | const_expr • '>' const_expr
+   70           | const_expr • LEQ const_expr
+   71           | const_expr • GEQ const_expr
+   72           | const_expr • LSHIFT const_expr
+   73           | const_expr • RSHIFT const_expr
+   74           | const_expr • '+' const_expr
+   75           | const_expr • '-' const_expr
+   76           | const_expr • '*' const_expr
+   77           | const_expr • '/' const_expr
+   78           | const_expr • '%' const_expr
+   79           | '+' const_expr •
+
+    $default  使用规则 79 以归约 (const_expr)
+
+
+状态 110
+
+   60 const_expr: const_expr • '?' const_expr ':' const_expr
+   61           | const_expr • LOGICAL_OR const_expr
+   62           | const_expr • LOGICAL_AND const_expr
+   63           | const_expr • '|' const_expr
+   64           | const_expr • '^' const_expr
+   65           | const_expr • '&' const_expr
+   66           | const_expr • EQUALITY const_expr
+   67           | const_expr • NEQ const_expr
+   68           | const_expr • '<' const_expr
+   69           | const_expr • '>' const_expr
+   70           | const_expr • LEQ const_expr
+   71           | const_expr • GEQ const_expr
+   72           | const_expr • LSHIFT const_expr
+   73           | const_expr • RSHIFT const_expr
+   74           | const_expr • '+' const_expr
+   75           | const_expr • '-' const_expr
+   76           | const_expr • '*' const_expr
+   77           | const_expr • '/' const_expr
+   78           | const_expr • '%' const_expr
+   80           | '-' const_expr •
+
+    $default  使用规则 80 以归约 (const_expr)
+
+
+状态 111
+
+   60 const_expr: const_expr • '?' const_expr ':' const_expr
+   61           | const_expr • LOGICAL_OR const_expr
+   62           | const_expr • LOGICAL_AND const_expr
+   63           | const_expr • '|' const_expr
+   64           | const_expr • '^' const_expr
+   65           | const_expr • '&' const_expr
+   66           | const_expr • EQUALITY const_expr
+   67           | const_expr • NEQ const_expr
+   68           | const_expr • '<' const_expr
+   69           | const_expr • '>' const_expr
+   70           | const_expr • LEQ const_expr
+   71           | const_expr • GEQ const_expr
+   72           | const_expr • LSHIFT const_expr
+   73           | const_expr • RSHIFT const_expr
+   74           | const_expr • '+' const_expr
+   75           | const_expr • '-' const_expr
+   76           | const_expr • '*' const_expr
+   77           | const_expr • '/' const_expr
+   78           | const_expr • '%' const_expr
+   81           | '!' const_expr •
+
+    $default  使用规则 81 以归约 (const_expr)
+
+
+状态 112
+
+   60 const_expr: const_expr • '?' const_expr ':' const_expr
+   61           | const_expr • LOGICAL_OR const_expr
+   62           | const_expr • LOGICAL_AND const_expr
+   63           | const_expr • '|' const_expr
+   64           | const_expr • '^' const_expr
+   65           | const_expr • '&' const_expr
+   66           | const_expr • EQUALITY const_expr
+   67           | const_expr • NEQ const_expr
+   68           | const_expr • '<' const_expr
+   69           | const_expr • '>' const_expr
+   70           | const_expr • LEQ const_expr
+   71           | const_expr • GEQ const_expr
+   72           | const_expr • LSHIFT const_expr
+   73           | const_expr • RSHIFT const_expr
+   74           | const_expr • '+' const_expr
+   75           | const_expr • '-' const_expr
+   76           | const_expr • '*' const_expr
+   77           | const_expr • '/' const_expr
+   78           | const_expr • '%' const_expr
+   82           | '~' const_expr •
+
+    $default  使用规则 82 以归约 (const_expr)
+
+
+状态 113
+
+   84 const_expr: '(' error • ')'
+
+    ')'  偏移，并进入状态 150
+
+
+状态 114
+
+   60 const_expr: const_expr • '?' const_expr ':' const_expr
+   61           | const_expr • LOGICAL_OR const_expr
+   62           | const_expr • LOGICAL_AND const_expr
+   63           | const_expr • '|' const_expr
+   64           | const_expr • '^' const_expr
+   65           | const_expr • '&' const_expr
+   66           | const_expr • EQUALITY const_expr
+   67           | const_expr • NEQ const_expr
+   68           | const_expr • '<' const_expr
+   69           | const_expr • '>' const_expr
+   70           | const_expr • LEQ const_expr
+   71           | const_expr • GEQ const_expr
+   72           | const_expr • LSHIFT const_expr
+   73           | const_expr • RSHIFT const_expr
+   74           | const_expr • '+' const_expr
+   75           | const_expr • '-' const_expr
+   76           | const_expr • '*' const_expr
+   77           | const_expr • '/' const_expr
+   78           | const_expr • '%' const_expr
+   83           | '(' const_expr • ')'
+
+    '?'          偏移，并进入状态 116
+    LOGICAL_OR   偏移，并进入状态 117
+    LOGICAL_AND  偏移，并进入状态 118
+    '|'          偏移，并进入状态 119
+    '^'          偏移，并进入状态 120
+    '&'          偏移，并进入状态 121
+    EQUALITY     偏移，并进入状态 122
+    NEQ          偏移，并进入状态 123
+    '<'          偏移，并进入状态 124
+    '>'          偏移，并进入状态 125
+    LEQ          偏移，并进入状态 126
+    GEQ          偏移，并进入状态 127
+    LSHIFT       偏移，并进入状态 128
+    RSHIFT       偏移，并进入状态 129
+    '+'          偏移，并进入状态 130
+    '-'          偏移，并进入状态 131
+    '*'          偏移，并进入状态 132
+    '/'          偏移，并进入状态 133
+    '%'          偏移，并进入状态 134
+    ')'          偏移，并进入状态 151
+
+
+状态 115
+
+   59 const_expr: fqname '#' • "identifier"
+
+    "identifier"  偏移，并进入状态 152
+
+
+状态 116
+
+   60 const_expr: const_expr '?' • const_expr ':' const_expr
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "integer value"         偏移，并进入状态 88
+    '+'                     偏移，并进入状态 89
+    '-'                     偏移，并进入状态 90
+    '!'                     偏移，并进入状态 91
+    '~'                     偏移，并进入状态 92
+    '('                     偏移，并进入状态 93
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 94
+    const_expr       转到状态 153
+
+
+状态 117
+
+   61 const_expr: const_expr LOGICAL_OR • const_expr
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "integer value"         偏移，并进入状态 88
+    '+'                     偏移，并进入状态 89
+    '-'                     偏移，并进入状态 90
+    '!'                     偏移，并进入状态 91
+    '~'                     偏移，并进入状态 92
+    '('                     偏移，并进入状态 93
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 94
+    const_expr       转到状态 154
+
+
+状态 118
+
+   62 const_expr: const_expr LOGICAL_AND • const_expr
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "integer value"         偏移，并进入状态 88
+    '+'                     偏移，并进入状态 89
+    '-'                     偏移，并进入状态 90
+    '!'                     偏移，并进入状态 91
+    '~'                     偏移，并进入状态 92
+    '('                     偏移，并进入状态 93
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 94
+    const_expr       转到状态 155
+
+
+状态 119
+
+   63 const_expr: const_expr '|' • const_expr
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "integer value"         偏移，并进入状态 88
+    '+'                     偏移，并进入状态 89
+    '-'                     偏移，并进入状态 90
+    '!'                     偏移，并进入状态 91
+    '~'                     偏移，并进入状态 92
+    '('                     偏移，并进入状态 93
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 94
+    const_expr       转到状态 156
+
+
+状态 120
+
+   64 const_expr: const_expr '^' • const_expr
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "integer value"         偏移，并进入状态 88
+    '+'                     偏移，并进入状态 89
+    '-'                     偏移，并进入状态 90
+    '!'                     偏移，并进入状态 91
+    '~'                     偏移，并进入状态 92
+    '('                     偏移，并进入状态 93
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 94
+    const_expr       转到状态 157
+
+
+状态 121
+
+   65 const_expr: const_expr '&' • const_expr
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "integer value"         偏移，并进入状态 88
+    '+'                     偏移，并进入状态 89
+    '-'                     偏移，并进入状态 90
+    '!'                     偏移，并进入状态 91
+    '~'                     偏移，并进入状态 92
+    '('                     偏移，并进入状态 93
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 94
+    const_expr       转到状态 158
+
+
+状态 122
+
+   66 const_expr: const_expr EQUALITY • const_expr
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "integer value"         偏移，并进入状态 88
+    '+'                     偏移，并进入状态 89
+    '-'                     偏移，并进入状态 90
+    '!'                     偏移，并进入状态 91
+    '~'                     偏移，并进入状态 92
+    '('                     偏移，并进入状态 93
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 94
+    const_expr       转到状态 159
+
+
+状态 123
+
+   67 const_expr: const_expr NEQ • const_expr
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "integer value"         偏移，并进入状态 88
+    '+'                     偏移，并进入状态 89
+    '-'                     偏移，并进入状态 90
+    '!'                     偏移，并进入状态 91
+    '~'                     偏移，并进入状态 92
+    '('                     偏移，并进入状态 93
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 94
+    const_expr       转到状态 160
+
+
+状态 124
+
+   68 const_expr: const_expr '<' • const_expr
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "integer value"         偏移，并进入状态 88
+    '+'                     偏移，并进入状态 89
+    '-'                     偏移，并进入状态 90
+    '!'                     偏移，并进入状态 91
+    '~'                     偏移，并进入状态 92
+    '('                     偏移，并进入状态 93
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 94
+    const_expr       转到状态 161
+
+
+状态 125
+
+   69 const_expr: const_expr '>' • const_expr
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "integer value"         偏移，并进入状态 88
+    '+'                     偏移，并进入状态 89
+    '-'                     偏移，并进入状态 90
+    '!'                     偏移，并进入状态 91
+    '~'                     偏移，并进入状态 92
+    '('                     偏移，并进入状态 93
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 94
+    const_expr       转到状态 162
+
+
+状态 126
+
+   70 const_expr: const_expr LEQ • const_expr
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "integer value"         偏移，并进入状态 88
+    '+'                     偏移，并进入状态 89
+    '-'                     偏移，并进入状态 90
+    '!'                     偏移，并进入状态 91
+    '~'                     偏移，并进入状态 92
+    '('                     偏移，并进入状态 93
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 94
+    const_expr       转到状态 163
+
+
+状态 127
+
+   71 const_expr: const_expr GEQ • const_expr
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "integer value"         偏移，并进入状态 88
+    '+'                     偏移，并进入状态 89
+    '-'                     偏移，并进入状态 90
+    '!'                     偏移，并进入状态 91
+    '~'                     偏移，并进入状态 92
+    '('                     偏移，并进入状态 93
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 94
+    const_expr       转到状态 164
+
+
+状态 128
+
+   72 const_expr: const_expr LSHIFT • const_expr
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "integer value"         偏移，并进入状态 88
+    '+'                     偏移，并进入状态 89
+    '-'                     偏移，并进入状态 90
+    '!'                     偏移，并进入状态 91
+    '~'                     偏移，并进入状态 92
+    '('                     偏移，并进入状态 93
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 94
+    const_expr       转到状态 165
+
+
+状态 129
+
+   73 const_expr: const_expr RSHIFT • const_expr
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "integer value"         偏移，并进入状态 88
+    '+'                     偏移，并进入状态 89
+    '-'                     偏移，并进入状态 90
+    '!'                     偏移，并进入状态 91
+    '~'                     偏移，并进入状态 92
+    '('                     偏移，并进入状态 93
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 94
+    const_expr       转到状态 166
+
+
+状态 130
+
+   74 const_expr: const_expr '+' • const_expr
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "integer value"         偏移，并进入状态 88
+    '+'                     偏移，并进入状态 89
+    '-'                     偏移，并进入状态 90
+    '!'                     偏移，并进入状态 91
+    '~'                     偏移，并进入状态 92
+    '('                     偏移，并进入状态 93
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 94
+    const_expr       转到状态 167
+
+
+状态 131
+
+   75 const_expr: const_expr '-' • const_expr
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "integer value"         偏移，并进入状态 88
+    '+'                     偏移，并进入状态 89
+    '-'                     偏移，并进入状态 90
+    '!'                     偏移，并进入状态 91
+    '~'                     偏移，并进入状态 92
+    '('                     偏移，并进入状态 93
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 94
+    const_expr       转到状态 168
+
+
+状态 132
+
+   76 const_expr: const_expr '*' • const_expr
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "integer value"         偏移，并进入状态 88
+    '+'                     偏移，并进入状态 89
+    '-'                     偏移，并进入状态 90
+    '!'                     偏移，并进入状态 91
+    '~'                     偏移，并进入状态 92
+    '('                     偏移，并进入状态 93
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 94
+    const_expr       转到状态 169
+
+
+状态 133
+
+   77 const_expr: const_expr '/' • const_expr
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "integer value"         偏移，并进入状态 88
+    '+'                     偏移，并进入状态 89
+    '-'                     偏移，并进入状态 90
+    '!'                     偏移，并进入状态 91
+    '~'                     偏移，并进入状态 92
+    '('                     偏移，并进入状态 93
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 94
+    const_expr       转到状态 170
+
+
+状态 134
+
+   78 const_expr: const_expr '%' • const_expr
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "integer value"         偏移，并进入状态 88
+    '+'                     偏移，并进入状态 89
+    '-'                     偏移，并进入状态 90
+    '!'                     偏移，并进入状态 91
+    '~'                     偏移，并进入状态 92
+    '('                     偏移，并进入状态 93
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 94
+    const_expr       转到状态 171
+
+
+状态 135
+
+  133 array_type: array_type '[' const_expr ']' •
+
+    $default  使用规则 133 以归约 (array_type)
+
+
+状态 136
+
+   18 annotation_param: "identifier" '=' • annotation_string_value
+
+    "string literal"  偏移，并进入状态 172
+    '{'               偏移，并进入状态 173
+
+    annotation_string_value  转到状态 174
+
+
+状态 137
+
+   15 opt_annotation_params: '(' annotation_params ')' •
+
+    $default  使用规则 15 以归约 (opt_annotation_params)
+
+
+状态 138
+
+   17 annotation_params: annotation_params ',' • annotation_param
+
+    "identifier"  偏移，并进入状态 96
+
+    annotation_param  转到状态 175
+
+
+状态 139
+
+  103 struct_or_union_body: '{' field_declarations • ignore_doc_comments '}'
+  105 field_declarations: field_declarations • commentable_field_declaration
+
+    error                   偏移，并进入状态 13
+    "multiline comment"     偏移，并进入状态 2
+    "doc comment"           偏移，并进入状态 3
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "keyword `interface`"   偏移，并进入状态 50
+    "type"                  偏移，并进入状态 51
+    "templated type"        偏移，并进入状态 52
+
+    "keyword `enum`"        使用规则 11 以归约 (opt_annotations)
+    "keyword `struct`"      使用规则 11 以归约 (opt_annotations)
+    "keyword `union`"       使用规则 11 以归约 (opt_annotations)
+    "keyword `safe_union`"  使用规则 11 以归约 (opt_annotations)
+    '@'                     使用规则 11 以归约 (opt_annotations)
+    '}'                     使用规则 7 以归约 (ignore_doc_comments)
+
+    doc_comment                           转到状态 6
+    doc_comments                          转到状态 176
+    ignore_doc_comments                   转到状态 177
+    valid_type_name                       转到状态 53
+    opt_annotations                       转到状态 178
+    error_stmt                            转到状态 179
+    fqname                                转到状态 54
+    fqtype                                转到状态 55
+    commentable_field_declaration         转到状态 180
+    field_declaration                     转到状态 181
+    annotated_compound_declaration        转到状态 182
+    array_type_base                       转到状态 56
+    array_type                            转到状态 57
+    type                                  转到状态 183
+    type_or_inplace_compound_declaration  转到状态 184
+
+
+状态 140
+
+  127 enum_values: error • ',' commentable_enum_value
+
+    ','  偏移，并进入状态 185
+
+
+状态 141
+
+    9 valid_identifier: "identifier" •
+
+    $default  使用规则 9 以归约 (valid_identifier)
+
+
+状态 142
+
+    6 doc_comments: doc_comments • doc_comment
+  120 commentable_enum_value: doc_comments • enum_value ignore_doc_comments
+
+    "multiline comment"  偏移，并进入状态 2
+    "doc comment"        偏移，并进入状态 3
+    "identifier"         偏移，并进入状态 141
+
+    doc_comment       转到状态 11
+    valid_identifier  转到状态 143
+    enum_value        转到状态 186
+
+
+状态 143
+
+  122 enum_value: valid_identifier •
+  123           | valid_identifier • '=' const_expr
+
+    '='  偏移，并进入状态 187
+
+    $default  使用规则 122 以归约 (enum_value)
+
+
+状态 144
+
+  125 enum_values: commentable_enum_value •
+
+    $default  使用规则 125 以归约 (enum_values)
+
+
+状态 145
+
+  121 commentable_enum_value: enum_value •
+
+    $default  使用规则 121 以归约 (commentable_enum_value)
+
+
+状态 146
+
+  118 enum_declaration_body: '{' enum_values • '}'
+  119                      | '{' enum_values • ',' ignore_doc_comments '}'
+  126 enum_values: enum_values • ',' commentable_enum_value
+  128            | enum_values • ',' error ',' commentable_enum_value
+
+    ','  偏移，并进入状态 188
+    '}'  偏移，并进入状态 189
+
+
+状态 147
+
+   38 interface_declarations: interface_declarations • commentable_type_declaration
+   39                       | interface_declarations • commentable_method_declaration
+   55 interface_declaration_body: '{' interface_declarations • ignore_doc_comments '}'
+
+    error                偏移，并进入状态 13
+    "multiline comment"  偏移，并进入状态 2
+    "doc comment"        偏移，并进入状态 3
+
+    "keyword `enum`"        使用规则 11 以归约 (opt_annotations)
+    "identifier"            使用规则 11 以归约 (opt_annotations)
+    "keyword `interface`"   使用规则 11 以归约 (opt_annotations)
+    "keyword `struct`"      使用规则 11 以归约 (opt_annotations)
+    "keyword `typedef`"     使用规则 11 以归约 (opt_annotations)
+    "keyword `union`"       使用规则 11 以归约 (opt_annotations)
+    "keyword `safe_union`"  使用规则 11 以归约 (opt_annotations)
+    "keyword `oneway`"      使用规则 11 以归约 (opt_annotations)
+    '@'                     使用规则 11 以归约 (opt_annotations)
+    '}'                     使用规则 7 以归约 (ignore_doc_comments)
+
+    doc_comment                     转到状态 6
+    doc_comments                    转到状态 190
+    ignore_doc_comments             转到状态 191
+    opt_annotations                 转到状态 192
+    error_stmt                      转到状态 193
+    commentable_type_declaration    转到状态 194
+    type_declaration                转到状态 195
+    commentable_method_declaration  转到状态 196
+    method_declaration              转到状态 197
+
+
+状态 148
+
+  130 array_type_base: "templated type" '<' type • '>'
+  131                | "templated type" '<' "templated type" '<' type • RSHIFT
+
+    '>'     偏移，并进入状态 107
+    RSHIFT  偏移，并进入状态 198
+
+
+状态 149
+
+  132 array_type: array_type_base ignore_doc_comments '[' const_expr ']' •
+
+    $default  使用规则 132 以归约 (array_type)
+
+
+状态 150
+
+   84 const_expr: '(' error ')' •
+
+    $default  使用规则 84 以归约 (const_expr)
+
+
+状态 151
+
+   83 const_expr: '(' const_expr ')' •
+
+    $default  使用规则 83 以归约 (const_expr)
+
+
+状态 152
+
+   59 const_expr: fqname '#' "identifier" •
+
+    $default  使用规则 59 以归约 (const_expr)
+
+
+状态 153
+
+   60 const_expr: const_expr • '?' const_expr ':' const_expr
+   60           | const_expr '?' const_expr • ':' const_expr
+   61           | const_expr • LOGICAL_OR const_expr
+   62           | const_expr • LOGICAL_AND const_expr
+   63           | const_expr • '|' const_expr
+   64           | const_expr • '^' const_expr
+   65           | const_expr • '&' const_expr
+   66           | const_expr • EQUALITY const_expr
+   67           | const_expr • NEQ const_expr
+   68           | const_expr • '<' const_expr
+   69           | const_expr • '>' const_expr
+   70           | const_expr • LEQ const_expr
+   71           | const_expr • GEQ const_expr
+   72           | const_expr • LSHIFT const_expr
+   73           | const_expr • RSHIFT const_expr
+   74           | const_expr • '+' const_expr
+   75           | const_expr • '-' const_expr
+   76           | const_expr • '*' const_expr
+   77           | const_expr • '/' const_expr
+   78           | const_expr • '%' const_expr
+
+    '?'          偏移，并进入状态 116
+    ':'          偏移，并进入状态 199
+    LOGICAL_OR   偏移，并进入状态 117
+    LOGICAL_AND  偏移，并进入状态 118
+    '|'          偏移，并进入状态 119
+    '^'          偏移，并进入状态 120
+    '&'          偏移，并进入状态 121
+    EQUALITY     偏移，并进入状态 122
+    NEQ          偏移，并进入状态 123
+    '<'          偏移，并进入状态 124
+    '>'          偏移，并进入状态 125
+    LEQ          偏移，并进入状态 126
+    GEQ          偏移，并进入状态 127
+    LSHIFT       偏移，并进入状态 128
+    RSHIFT       偏移，并进入状态 129
+    '+'          偏移，并进入状态 130
+    '-'          偏移，并进入状态 131
+    '*'          偏移，并进入状态 132
+    '/'          偏移，并进入状态 133
+    '%'          偏移，并进入状态 134
+
+
+状态 154
+
+   60 const_expr: const_expr • '?' const_expr ':' const_expr
+   61           | const_expr • LOGICAL_OR const_expr
+   61           | const_expr LOGICAL_OR const_expr •
+   62           | const_expr • LOGICAL_AND const_expr
+   63           | const_expr • '|' const_expr
+   64           | const_expr • '^' const_expr
+   65           | const_expr • '&' const_expr
+   66           | const_expr • EQUALITY const_expr
+   67           | const_expr • NEQ const_expr
+   68           | const_expr • '<' const_expr
+   69           | const_expr • '>' const_expr
+   70           | const_expr • LEQ const_expr
+   71           | const_expr • GEQ const_expr
+   72           | const_expr • LSHIFT const_expr
+   73           | const_expr • RSHIFT const_expr
+   74           | const_expr • '+' const_expr
+   75           | const_expr • '-' const_expr
+   76           | const_expr • '*' const_expr
+   77           | const_expr • '/' const_expr
+   78           | const_expr • '%' const_expr
+
+    LOGICAL_AND  偏移，并进入状态 118
+    '|'          偏移，并进入状态 119
+    '^'          偏移，并进入状态 120
+    '&'          偏移，并进入状态 121
+    EQUALITY     偏移，并进入状态 122
+    NEQ          偏移，并进入状态 123
+    '<'          偏移，并进入状态 124
+    '>'          偏移，并进入状态 125
+    LEQ          偏移，并进入状态 126
+    GEQ          偏移，并进入状态 127
+    LSHIFT       偏移，并进入状态 128
+    RSHIFT       偏移，并进入状态 129
+    '+'          偏移，并进入状态 130
+    '-'          偏移，并进入状态 131
+    '*'          偏移，并进入状态 132
+    '/'          偏移，并进入状态 133
+    '%'          偏移，并进入状态 134
+
+    $default  使用规则 61 以归约 (const_expr)
+
+
+状态 155
+
+   60 const_expr: const_expr • '?' const_expr ':' const_expr
+   61           | const_expr • LOGICAL_OR const_expr
+   62           | const_expr • LOGICAL_AND const_expr
+   62           | const_expr LOGICAL_AND const_expr •
+   63           | const_expr • '|' const_expr
+   64           | const_expr • '^' const_expr
+   65           | const_expr • '&' const_expr
+   66           | const_expr • EQUALITY const_expr
+   67           | const_expr • NEQ const_expr
+   68           | const_expr • '<' const_expr
+   69           | const_expr • '>' const_expr
+   70           | const_expr • LEQ const_expr
+   71           | const_expr • GEQ const_expr
+   72           | const_expr • LSHIFT const_expr
+   73           | const_expr • RSHIFT const_expr
+   74           | const_expr • '+' const_expr
+   75           | const_expr • '-' const_expr
+   76           | const_expr • '*' const_expr
+   77           | const_expr • '/' const_expr
+   78           | const_expr • '%' const_expr
+
+    '|'       偏移，并进入状态 119
+    '^'       偏移，并进入状态 120
+    '&'       偏移，并进入状态 121
+    EQUALITY  偏移，并进入状态 122
+    NEQ       偏移，并进入状态 123
+    '<'       偏移，并进入状态 124
+    '>'       偏移，并进入状态 125
+    LEQ       偏移，并进入状态 126
+    GEQ       偏移，并进入状态 127
+    LSHIFT    偏移，并进入状态 128
+    RSHIFT    偏移，并进入状态 129
+    '+'       偏移，并进入状态 130
+    '-'       偏移，并进入状态 131
+    '*'       偏移，并进入状态 132
+    '/'       偏移，并进入状态 133
+    '%'       偏移，并进入状态 134
+
+    $default  使用规则 62 以归约 (const_expr)
+
+
+状态 156
+
+   60 const_expr: const_expr • '?' const_expr ':' const_expr
+   61           | const_expr • LOGICAL_OR const_expr
+   62           | const_expr • LOGICAL_AND const_expr
+   63           | const_expr • '|' const_expr
+   63           | const_expr '|' const_expr •
+   64           | const_expr • '^' const_expr
+   65           | const_expr • '&' const_expr
+   66           | const_expr • EQUALITY const_expr
+   67           | const_expr • NEQ const_expr
+   68           | const_expr • '<' const_expr
+   69           | const_expr • '>' const_expr
+   70           | const_expr • LEQ const_expr
+   71           | const_expr • GEQ const_expr
+   72           | const_expr • LSHIFT const_expr
+   73           | const_expr • RSHIFT const_expr
+   74           | const_expr • '+' const_expr
+   75           | const_expr • '-' const_expr
+   76           | const_expr • '*' const_expr
+   77           | const_expr • '/' const_expr
+   78           | const_expr • '%' const_expr
+
+    '^'       偏移，并进入状态 120
+    '&'       偏移，并进入状态 121
+    EQUALITY  偏移，并进入状态 122
+    NEQ       偏移，并进入状态 123
+    '<'       偏移，并进入状态 124
+    '>'       偏移，并进入状态 125
+    LEQ       偏移，并进入状态 126
+    GEQ       偏移，并进入状态 127
+    LSHIFT    偏移，并进入状态 128
+    RSHIFT    偏移，并进入状态 129
+    '+'       偏移，并进入状态 130
+    '-'       偏移，并进入状态 131
+    '*'       偏移，并进入状态 132
+    '/'       偏移，并进入状态 133
+    '%'       偏移，并进入状态 134
+
+    $default  使用规则 63 以归约 (const_expr)
+
+
+状态 157
+
+   60 const_expr: const_expr • '?' const_expr ':' const_expr
+   61           | const_expr • LOGICAL_OR const_expr
+   62           | const_expr • LOGICAL_AND const_expr
+   63           | const_expr • '|' const_expr
+   64           | const_expr • '^' const_expr
+   64           | const_expr '^' const_expr •
+   65           | const_expr • '&' const_expr
+   66           | const_expr • EQUALITY const_expr
+   67           | const_expr • NEQ const_expr
+   68           | const_expr • '<' const_expr
+   69           | const_expr • '>' const_expr
+   70           | const_expr • LEQ const_expr
+   71           | const_expr • GEQ const_expr
+   72           | const_expr • LSHIFT const_expr
+   73           | const_expr • RSHIFT const_expr
+   74           | const_expr • '+' const_expr
+   75           | const_expr • '-' const_expr
+   76           | const_expr • '*' const_expr
+   77           | const_expr • '/' const_expr
+   78           | const_expr • '%' const_expr
+
+    '&'       偏移，并进入状态 121
+    EQUALITY  偏移，并进入状态 122
+    NEQ       偏移，并进入状态 123
+    '<'       偏移，并进入状态 124
+    '>'       偏移，并进入状态 125
+    LEQ       偏移，并进入状态 126
+    GEQ       偏移，并进入状态 127
+    LSHIFT    偏移，并进入状态 128
+    RSHIFT    偏移，并进入状态 129
+    '+'       偏移，并进入状态 130
+    '-'       偏移，并进入状态 131
+    '*'       偏移，并进入状态 132
+    '/'       偏移，并进入状态 133
+    '%'       偏移，并进入状态 134
+
+    $default  使用规则 64 以归约 (const_expr)
+
+
+状态 158
+
+   60 const_expr: const_expr • '?' const_expr ':' const_expr
+   61           | const_expr • LOGICAL_OR const_expr
+   62           | const_expr • LOGICAL_AND const_expr
+   63           | const_expr • '|' const_expr
+   64           | const_expr • '^' const_expr
+   65           | const_expr • '&' const_expr
+   65           | const_expr '&' const_expr •
+   66           | const_expr • EQUALITY const_expr
+   67           | const_expr • NEQ const_expr
+   68           | const_expr • '<' const_expr
+   69           | const_expr • '>' const_expr
+   70           | const_expr • LEQ const_expr
+   71           | const_expr • GEQ const_expr
+   72           | const_expr • LSHIFT const_expr
+   73           | const_expr • RSHIFT const_expr
+   74           | const_expr • '+' const_expr
+   75           | const_expr • '-' const_expr
+   76           | const_expr • '*' const_expr
+   77           | const_expr • '/' const_expr
+   78           | const_expr • '%' const_expr
+
+    EQUALITY  偏移，并进入状态 122
+    NEQ       偏移，并进入状态 123
+    '<'       偏移，并进入状态 124
+    '>'       偏移，并进入状态 125
+    LEQ       偏移，并进入状态 126
+    GEQ       偏移，并进入状态 127
+    LSHIFT    偏移，并进入状态 128
+    RSHIFT    偏移，并进入状态 129
+    '+'       偏移，并进入状态 130
+    '-'       偏移，并进入状态 131
+    '*'       偏移，并进入状态 132
+    '/'       偏移，并进入状态 133
+    '%'       偏移，并进入状态 134
+
+    $default  使用规则 65 以归约 (const_expr)
+
+
+状态 159
+
+   60 const_expr: const_expr • '?' const_expr ':' const_expr
+   61           | const_expr • LOGICAL_OR const_expr
+   62           | const_expr • LOGICAL_AND const_expr
+   63           | const_expr • '|' const_expr
+   64           | const_expr • '^' const_expr
+   65           | const_expr • '&' const_expr
+   66           | const_expr • EQUALITY const_expr
+   66           | const_expr EQUALITY const_expr •
+   67           | const_expr • NEQ const_expr
+   68           | const_expr • '<' const_expr
+   69           | const_expr • '>' const_expr
+   70           | const_expr • LEQ const_expr
+   71           | const_expr • GEQ const_expr
+   72           | const_expr • LSHIFT const_expr
+   73           | const_expr • RSHIFT const_expr
+   74           | const_expr • '+' const_expr
+   75           | const_expr • '-' const_expr
+   76           | const_expr • '*' const_expr
+   77           | const_expr • '/' const_expr
+   78           | const_expr • '%' const_expr
+
+    '<'     偏移，并进入状态 124
+    '>'     偏移，并进入状态 125
+    LEQ     偏移，并进入状态 126
+    GEQ     偏移，并进入状态 127
+    LSHIFT  偏移，并进入状态 128
+    RSHIFT  偏移，并进入状态 129
+    '+'     偏移，并进入状态 130
+    '-'     偏移，并进入状态 131
+    '*'     偏移，并进入状态 132
+    '/'     偏移，并进入状态 133
+    '%'     偏移，并进入状态 134
+
+    $default  使用规则 66 以归约 (const_expr)
+
+
+状态 160
+
+   60 const_expr: const_expr • '?' const_expr ':' const_expr
+   61           | const_expr • LOGICAL_OR const_expr
+   62           | const_expr • LOGICAL_AND const_expr
+   63           | const_expr • '|' const_expr
+   64           | const_expr • '^' const_expr
+   65           | const_expr • '&' const_expr
+   66           | const_expr • EQUALITY const_expr
+   67           | const_expr • NEQ const_expr
+   67           | const_expr NEQ const_expr •
+   68           | const_expr • '<' const_expr
+   69           | const_expr • '>' const_expr
+   70           | const_expr • LEQ const_expr
+   71           | const_expr • GEQ const_expr
+   72           | const_expr • LSHIFT const_expr
+   73           | const_expr • RSHIFT const_expr
+   74           | const_expr • '+' const_expr
+   75           | const_expr • '-' const_expr
+   76           | const_expr • '*' const_expr
+   77           | const_expr • '/' const_expr
+   78           | const_expr • '%' const_expr
+
+    '<'     偏移，并进入状态 124
+    '>'     偏移，并进入状态 125
+    LEQ     偏移，并进入状态 126
+    GEQ     偏移，并进入状态 127
+    LSHIFT  偏移，并进入状态 128
+    RSHIFT  偏移，并进入状态 129
+    '+'     偏移，并进入状态 130
+    '-'     偏移，并进入状态 131
+    '*'     偏移，并进入状态 132
+    '/'     偏移，并进入状态 133
+    '%'     偏移，并进入状态 134
+
+    $default  使用规则 67 以归约 (const_expr)
+
+
+状态 161
+
+   60 const_expr: const_expr • '?' const_expr ':' const_expr
+   61           | const_expr • LOGICAL_OR const_expr
+   62           | const_expr • LOGICAL_AND const_expr
+   63           | const_expr • '|' const_expr
+   64           | const_expr • '^' const_expr
+   65           | const_expr • '&' const_expr
+   66           | const_expr • EQUALITY const_expr
+   67           | const_expr • NEQ const_expr
+   68           | const_expr • '<' const_expr
+   68           | const_expr '<' const_expr •
+   69           | const_expr • '>' const_expr
+   70           | const_expr • LEQ const_expr
+   71           | const_expr • GEQ const_expr
+   72           | const_expr • LSHIFT const_expr
+   73           | const_expr • RSHIFT const_expr
+   74           | const_expr • '+' const_expr
+   75           | const_expr • '-' const_expr
+   76           | const_expr • '*' const_expr
+   77           | const_expr • '/' const_expr
+   78           | const_expr • '%' const_expr
+
+    LSHIFT  偏移，并进入状态 128
+    RSHIFT  偏移，并进入状态 129
+    '+'     偏移，并进入状态 130
+    '-'     偏移，并进入状态 131
+    '*'     偏移，并进入状态 132
+    '/'     偏移，并进入状态 133
+    '%'     偏移，并进入状态 134
+
+    $default  使用规则 68 以归约 (const_expr)
+
+
+状态 162
+
+   60 const_expr: const_expr • '?' const_expr ':' const_expr
+   61           | const_expr • LOGICAL_OR const_expr
+   62           | const_expr • LOGICAL_AND const_expr
+   63           | const_expr • '|' const_expr
+   64           | const_expr • '^' const_expr
+   65           | const_expr • '&' const_expr
+   66           | const_expr • EQUALITY const_expr
+   67           | const_expr • NEQ const_expr
+   68           | const_expr • '<' const_expr
+   69           | const_expr • '>' const_expr
+   69           | const_expr '>' const_expr •
+   70           | const_expr • LEQ const_expr
+   71           | const_expr • GEQ const_expr
+   72           | const_expr • LSHIFT const_expr
+   73           | const_expr • RSHIFT const_expr
+   74           | const_expr • '+' const_expr
+   75           | const_expr • '-' const_expr
+   76           | const_expr • '*' const_expr
+   77           | const_expr • '/' const_expr
+   78           | const_expr • '%' const_expr
+
+    LSHIFT  偏移，并进入状态 128
+    RSHIFT  偏移，并进入状态 129
+    '+'     偏移，并进入状态 130
+    '-'     偏移，并进入状态 131
+    '*'     偏移，并进入状态 132
+    '/'     偏移，并进入状态 133
+    '%'     偏移，并进入状态 134
+
+    $default  使用规则 69 以归约 (const_expr)
+
+
+状态 163
+
+   60 const_expr: const_expr • '?' const_expr ':' const_expr
+   61           | const_expr • LOGICAL_OR const_expr
+   62           | const_expr • LOGICAL_AND const_expr
+   63           | const_expr • '|' const_expr
+   64           | const_expr • '^' const_expr
+   65           | const_expr • '&' const_expr
+   66           | const_expr • EQUALITY const_expr
+   67           | const_expr • NEQ const_expr
+   68           | const_expr • '<' const_expr
+   69           | const_expr • '>' const_expr
+   70           | const_expr • LEQ const_expr
+   70           | const_expr LEQ const_expr •
+   71           | const_expr • GEQ const_expr
+   72           | const_expr • LSHIFT const_expr
+   73           | const_expr • RSHIFT const_expr
+   74           | const_expr • '+' const_expr
+   75           | const_expr • '-' const_expr
+   76           | const_expr • '*' const_expr
+   77           | const_expr • '/' const_expr
+   78           | const_expr • '%' const_expr
+
+    LSHIFT  偏移，并进入状态 128
+    RSHIFT  偏移，并进入状态 129
+    '+'     偏移，并进入状态 130
+    '-'     偏移，并进入状态 131
+    '*'     偏移，并进入状态 132
+    '/'     偏移，并进入状态 133
+    '%'     偏移，并进入状态 134
+
+    $default  使用规则 70 以归约 (const_expr)
+
+
+状态 164
+
+   60 const_expr: const_expr • '?' const_expr ':' const_expr
+   61           | const_expr • LOGICAL_OR const_expr
+   62           | const_expr • LOGICAL_AND const_expr
+   63           | const_expr • '|' const_expr
+   64           | const_expr • '^' const_expr
+   65           | const_expr • '&' const_expr
+   66           | const_expr • EQUALITY const_expr
+   67           | const_expr • NEQ const_expr
+   68           | const_expr • '<' const_expr
+   69           | const_expr • '>' const_expr
+   70           | const_expr • LEQ const_expr
+   71           | const_expr • GEQ const_expr
+   71           | const_expr GEQ const_expr •
+   72           | const_expr • LSHIFT const_expr
+   73           | const_expr • RSHIFT const_expr
+   74           | const_expr • '+' const_expr
+   75           | const_expr • '-' const_expr
+   76           | const_expr • '*' const_expr
+   77           | const_expr • '/' const_expr
+   78           | const_expr • '%' const_expr
+
+    LSHIFT  偏移，并进入状态 128
+    RSHIFT  偏移，并进入状态 129
+    '+'     偏移，并进入状态 130
+    '-'     偏移，并进入状态 131
+    '*'     偏移，并进入状态 132
+    '/'     偏移，并进入状态 133
+    '%'     偏移，并进入状态 134
+
+    $default  使用规则 71 以归约 (const_expr)
+
+
+状态 165
+
+   60 const_expr: const_expr • '?' const_expr ':' const_expr
+   61           | const_expr • LOGICAL_OR const_expr
+   62           | const_expr • LOGICAL_AND const_expr
+   63           | const_expr • '|' const_expr
+   64           | const_expr • '^' const_expr
+   65           | const_expr • '&' const_expr
+   66           | const_expr • EQUALITY const_expr
+   67           | const_expr • NEQ const_expr
+   68           | const_expr • '<' const_expr
+   69           | const_expr • '>' const_expr
+   70           | const_expr • LEQ const_expr
+   71           | const_expr • GEQ const_expr
+   72           | const_expr • LSHIFT const_expr
+   72           | const_expr LSHIFT const_expr •
+   73           | const_expr • RSHIFT const_expr
+   74           | const_expr • '+' const_expr
+   75           | const_expr • '-' const_expr
+   76           | const_expr • '*' const_expr
+   77           | const_expr • '/' const_expr
+   78           | const_expr • '%' const_expr
+
+    '+'  偏移，并进入状态 130
+    '-'  偏移，并进入状态 131
+    '*'  偏移，并进入状态 132
+    '/'  偏移，并进入状态 133
+    '%'  偏移，并进入状态 134
+
+    $default  使用规则 72 以归约 (const_expr)
+
+
+状态 166
+
+   60 const_expr: const_expr • '?' const_expr ':' const_expr
+   61           | const_expr • LOGICAL_OR const_expr
+   62           | const_expr • LOGICAL_AND const_expr
+   63           | const_expr • '|' const_expr
+   64           | const_expr • '^' const_expr
+   65           | const_expr • '&' const_expr
+   66           | const_expr • EQUALITY const_expr
+   67           | const_expr • NEQ const_expr
+   68           | const_expr • '<' const_expr
+   69           | const_expr • '>' const_expr
+   70           | const_expr • LEQ const_expr
+   71           | const_expr • GEQ const_expr
+   72           | const_expr • LSHIFT const_expr
+   73           | const_expr • RSHIFT const_expr
+   73           | const_expr RSHIFT const_expr •
+   74           | const_expr • '+' const_expr
+   75           | const_expr • '-' const_expr
+   76           | const_expr • '*' const_expr
+   77           | const_expr • '/' const_expr
+   78           | const_expr • '%' const_expr
+
+    '+'  偏移，并进入状态 130
+    '-'  偏移，并进入状态 131
+    '*'  偏移，并进入状态 132
+    '/'  偏移，并进入状态 133
+    '%'  偏移，并进入状态 134
+
+    $default  使用规则 73 以归约 (const_expr)
+
+
+状态 167
+
+   60 const_expr: const_expr • '?' const_expr ':' const_expr
+   61           | const_expr • LOGICAL_OR const_expr
+   62           | const_expr • LOGICAL_AND const_expr
+   63           | const_expr • '|' const_expr
+   64           | const_expr • '^' const_expr
+   65           | const_expr • '&' const_expr
+   66           | const_expr • EQUALITY const_expr
+   67           | const_expr • NEQ const_expr
+   68           | const_expr • '<' const_expr
+   69           | const_expr • '>' const_expr
+   70           | const_expr • LEQ const_expr
+   71           | const_expr • GEQ const_expr
+   72           | const_expr • LSHIFT const_expr
+   73           | const_expr • RSHIFT const_expr
+   74           | const_expr • '+' const_expr
+   74           | const_expr '+' const_expr •
+   75           | const_expr • '-' const_expr
+   76           | const_expr • '*' const_expr
+   77           | const_expr • '/' const_expr
+   78           | const_expr • '%' const_expr
+
+    '*'  偏移，并进入状态 132
+    '/'  偏移，并进入状态 133
+    '%'  偏移，并进入状态 134
+
+    $default  使用规则 74 以归约 (const_expr)
+
+
+状态 168
+
+   60 const_expr: const_expr • '?' const_expr ':' const_expr
+   61           | const_expr • LOGICAL_OR const_expr
+   62           | const_expr • LOGICAL_AND const_expr
+   63           | const_expr • '|' const_expr
+   64           | const_expr • '^' const_expr
+   65           | const_expr • '&' const_expr
+   66           | const_expr • EQUALITY const_expr
+   67           | const_expr • NEQ const_expr
+   68           | const_expr • '<' const_expr
+   69           | const_expr • '>' const_expr
+   70           | const_expr • LEQ const_expr
+   71           | const_expr • GEQ const_expr
+   72           | const_expr • LSHIFT const_expr
+   73           | const_expr • RSHIFT const_expr
+   74           | const_expr • '+' const_expr
+   75           | const_expr • '-' const_expr
+   75           | const_expr '-' const_expr •
+   76           | const_expr • '*' const_expr
+   77           | const_expr • '/' const_expr
+   78           | const_expr • '%' const_expr
+
+    '*'  偏移，并进入状态 132
+    '/'  偏移，并进入状态 133
+    '%'  偏移，并进入状态 134
+
+    $default  使用规则 75 以归约 (const_expr)
+
+
+状态 169
+
+   60 const_expr: const_expr • '?' const_expr ':' const_expr
+   61           | const_expr • LOGICAL_OR const_expr
+   62           | const_expr • LOGICAL_AND const_expr
+   63           | const_expr • '|' const_expr
+   64           | const_expr • '^' const_expr
+   65           | const_expr • '&' const_expr
+   66           | const_expr • EQUALITY const_expr
+   67           | const_expr • NEQ const_expr
+   68           | const_expr • '<' const_expr
+   69           | const_expr • '>' const_expr
+   70           | const_expr • LEQ const_expr
+   71           | const_expr • GEQ const_expr
+   72           | const_expr • LSHIFT const_expr
+   73           | const_expr • RSHIFT const_expr
+   74           | const_expr • '+' const_expr
+   75           | const_expr • '-' const_expr
+   76           | const_expr • '*' const_expr
+   76           | const_expr '*' const_expr •
+   77           | const_expr • '/' const_expr
+   78           | const_expr • '%' const_expr
+
+    $default  使用规则 76 以归约 (const_expr)
+
+
+状态 170
+
+   60 const_expr: const_expr • '?' const_expr ':' const_expr
+   61           | const_expr • LOGICAL_OR const_expr
+   62           | const_expr • LOGICAL_AND const_expr
+   63           | const_expr • '|' const_expr
+   64           | const_expr • '^' const_expr
+   65           | const_expr • '&' const_expr
+   66           | const_expr • EQUALITY const_expr
+   67           | const_expr • NEQ const_expr
+   68           | const_expr • '<' const_expr
+   69           | const_expr • '>' const_expr
+   70           | const_expr • LEQ const_expr
+   71           | const_expr • GEQ const_expr
+   72           | const_expr • LSHIFT const_expr
+   73           | const_expr • RSHIFT const_expr
+   74           | const_expr • '+' const_expr
+   75           | const_expr • '-' const_expr
+   76           | const_expr • '*' const_expr
+   77           | const_expr • '/' const_expr
+   77           | const_expr '/' const_expr •
+   78           | const_expr • '%' const_expr
+
+    $default  使用规则 77 以归约 (const_expr)
+
+
+状态 171
+
+   60 const_expr: const_expr • '?' const_expr ':' const_expr
+   61           | const_expr • LOGICAL_OR const_expr
+   62           | const_expr • LOGICAL_AND const_expr
+   63           | const_expr • '|' const_expr
+   64           | const_expr • '^' const_expr
+   65           | const_expr • '&' const_expr
+   66           | const_expr • EQUALITY const_expr
+   67           | const_expr • NEQ const_expr
+   68           | const_expr • '<' const_expr
+   69           | const_expr • '>' const_expr
+   70           | const_expr • LEQ const_expr
+   71           | const_expr • GEQ const_expr
+   72           | const_expr • LSHIFT const_expr
+   73           | const_expr • RSHIFT const_expr
+   74           | const_expr • '+' const_expr
+   75           | const_expr • '-' const_expr
+   76           | const_expr • '*' const_expr
+   77           | const_expr • '/' const_expr
+   78           | const_expr • '%' const_expr
+   78           | const_expr '%' const_expr •
+
+    $default  使用规则 78 以归约 (const_expr)
+
+
+状态 172
+
+   19 annotation_string_value: "string literal" •
+
+    $default  使用规则 19 以归约 (annotation_string_value)
+
+
+状态 173
+
+   20 annotation_string_value: '{' • annotation_string_values '}'
+
+    "string literal"  偏移，并进入状态 200
+
+    annotation_string_values  转到状态 201
+
+
+状态 174
+
+   18 annotation_param: "identifier" '=' annotation_string_value •
+
+    $default  使用规则 18 以归约 (annotation_param)
+
+
+状态 175
+
+   17 annotation_params: annotation_params ',' annotation_param •
+
+    $default  使用规则 17 以归约 (annotation_params)
+
+
+状态 176
+
+    6 doc_comments: doc_comments • doc_comment
+    8 ignore_doc_comments: doc_comments •
+  106 commentable_field_declaration: doc_comments • field_declaration
+
+    error                   偏移，并进入状态 13
+    "multiline comment"     偏移，并进入状态 2
+    "doc comment"           偏移，并进入状态 3
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "keyword `interface`"   偏移，并进入状态 50
+    "type"                  偏移，并进入状态 51
+    "templated type"        偏移，并进入状态 52
+
+    "keyword `enum`"        使用规则 11 以归约 (opt_annotations)
+    "keyword `struct`"      使用规则 11 以归约 (opt_annotations)
+    "keyword `union`"       使用规则 11 以归约 (opt_annotations)
+    "keyword `safe_union`"  使用规则 11 以归约 (opt_annotations)
+    '@'                     使用规则 11 以归约 (opt_annotations)
+    '}'                     使用规则 8 以归约 (ignore_doc_comments)
+
+    doc_comment                           转到状态 11
+    valid_type_name                       转到状态 53
+    opt_annotations                       转到状态 178
+    error_stmt                            转到状态 179
+    fqname                                转到状态 54
+    fqtype                                转到状态 55
+    field_declaration                     转到状态 202
+    annotated_compound_declaration        转到状态 182
+    array_type_base                       转到状态 56
+    array_type                            转到状态 57
+    type                                  转到状态 183
+    type_or_inplace_compound_declaration  转到状态 184
+
+
+状态 177
+
+  103 struct_or_union_body: '{' field_declarations ignore_doc_comments • '}'
+
+    '}'  偏移，并进入状态 203
+
+
+状态 178
+
+   12 opt_annotations: opt_annotations • annotation
+  111 annotated_compound_declaration: opt_annotations • compound_declaration
+
+    "keyword `enum`"        偏移，并进入状态 29
+    "keyword `struct`"      偏移，并进入状态 31
+    "keyword `union`"       偏移，并进入状态 33
+    "keyword `safe_union`"  偏移，并进入状态 34
+    '@'                     偏移，并进入状态 35
+
+    annotation                         转到状态 36
+    struct_or_union_keyword            转到状态 40
+    named_struct_or_union_declaration  转到状态 204
+    compound_declaration               转到状态 205
+    named_enum_declaration             转到状态 206
+
+
+状态 179
+
+  108 field_declaration: error_stmt •
+
+    $default  使用规则 108 以归约 (field_declaration)
+
+
+状态 180
+
+  105 field_declarations: field_declarations commentable_field_declaration •
+
+    $default  使用规则 105 以归约 (field_declarations)
+
+
+状态 181
+
+  107 commentable_field_declaration: field_declaration •
+
+    $default  使用规则 107 以归约 (commentable_field_declaration)
+
+
+状态 182
+
+  110 field_declaration: annotated_compound_declaration • ';'
+  138 type_or_inplace_compound_declaration: annotated_compound_declaration • ignore_doc_comments
+
+    "multiline comment"  偏移，并进入状态 2
+    "doc comment"        偏移，并进入状态 3
+    ';'                  偏移，并进入状态 207
+
+    $default  使用规则 7 以归约 (ignore_doc_comments)
+
+    doc_comment          转到状态 6
+    doc_comments         转到状态 71
+    ignore_doc_comments  转到状态 208
+
+
+状态 183
+
+  137 type_or_inplace_compound_declaration: type •
+
+    $default  使用规则 137 以归约 (type_or_inplace_compound_declaration)
+
+
+状态 184
+
+  109 field_declaration: type_or_inplace_compound_declaration • valid_identifier require_semicolon
+
+    "identifier"  偏移，并进入状态 141
+
+    valid_identifier  转到状态 209
+
+
+状态 185
+
+  127 enum_values: error ',' • commentable_enum_value
+
+    "multiline comment"  偏移，并进入状态 2
+    "doc comment"        偏移，并进入状态 3
+    "identifier"         偏移，并进入状态 141
+
+    doc_comment             转到状态 6
+    doc_comments            转到状态 142
+    valid_identifier        转到状态 143
+    commentable_enum_value  转到状态 210
+    enum_value              转到状态 145
+
+
+状态 186
+
+  120 commentable_enum_value: doc_comments enum_value • ignore_doc_comments
+
+    "multiline comment"  偏移，并进入状态 2
+    "doc comment"        偏移，并进入状态 3
+
+    $default  使用规则 7 以归约 (ignore_doc_comments)
+
+    doc_comment          转到状态 6
+    doc_comments         转到状态 71
+    ignore_doc_comments  转到状态 211
+
+
+状态 187
+
+  123 enum_value: valid_identifier '=' • const_expr
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "integer value"         偏移，并进入状态 88
+    '+'                     偏移，并进入状态 89
+    '-'                     偏移，并进入状态 90
+    '!'                     偏移，并进入状态 91
+    '~'                     偏移，并进入状态 92
+    '('                     偏移，并进入状态 93
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 94
+    const_expr       转到状态 212
+
+
+状态 188
+
+  119 enum_declaration_body: '{' enum_values ',' • ignore_doc_comments '}'
+  126 enum_values: enum_values ',' • commentable_enum_value
+  128            | enum_values ',' • error ',' commentable_enum_value
+
+    error                偏移，并进入状态 213
+    "multiline comment"  偏移，并进入状态 2
+    "doc comment"        偏移，并进入状态 3
+    "identifier"         偏移，并进入状态 141
+
+    '}'  使用规则 7 以归约 (ignore_doc_comments)
+
+    doc_comment             转到状态 6
+    doc_comments            转到状态 214
+    ignore_doc_comments     转到状态 215
+    valid_identifier        转到状态 143
+    commentable_enum_value  转到状态 216
+    enum_value              转到状态 145
+
+
+状态 189
+
+  118 enum_declaration_body: '{' enum_values '}' •
+
+    $default  使用规则 118 以归约 (enum_declaration_body)
+
+
+状态 190
+
+    6 doc_comments: doc_comments • doc_comment
+    8 ignore_doc_comments: doc_comments •
+   46 commentable_type_declaration: doc_comments • type_declaration
+   85 commentable_method_declaration: doc_comments • method_declaration
+
+    error                偏移，并进入状态 13
+    "multiline comment"  偏移，并进入状态 2
+    "doc comment"        偏移，并进入状态 3
+
+    "keyword `enum`"        使用规则 11 以归约 (opt_annotations)
+    "identifier"            使用规则 11 以归约 (opt_annotations)
+    "keyword `interface`"   使用规则 11 以归约 (opt_annotations)
+    "keyword `struct`"      使用规则 11 以归约 (opt_annotations)
+    "keyword `typedef`"     使用规则 11 以归约 (opt_annotations)
+    "keyword `union`"       使用规则 11 以归约 (opt_annotations)
+    "keyword `safe_union`"  使用规则 11 以归约 (opt_annotations)
+    "keyword `oneway`"      使用规则 11 以归约 (opt_annotations)
+    '@'                     使用规则 11 以归约 (opt_annotations)
+    '}'                     使用规则 8 以归约 (ignore_doc_comments)
+
+    doc_comment         转到状态 11
+    opt_annotations     转到状态 192
+    error_stmt          转到状态 193
+    type_declaration    转到状态 217
+    method_declaration  转到状态 218
+
+
+状态 191
+
+   55 interface_declaration_body: '{' interface_declarations ignore_doc_comments • '}'
+
+    '}'  偏移，并进入状态 219
+
+
+状态 192
+
+   12 opt_annotations: opt_annotations • annotation
+   48 type_declaration: opt_annotations • type_declaration_body
+   88 method_declaration: opt_annotations • valid_identifier '(' typed_vars ')' require_semicolon
+   89                   | opt_annotations • "keyword `oneway`" valid_identifier '(' typed_vars ')' require_semicolon
+   90                   | opt_annotations • valid_identifier '(' typed_vars ')' "keyword `generates`" '(' typed_vars ')' require_semicolon
+
+    "keyword `enum`"        偏移，并进入状态 29
+    "identifier"            偏移，并进入状态 141
+    "keyword `interface`"   偏移，并进入状态 30
+    "keyword `struct`"      偏移，并进入状态 31
+    "keyword `typedef`"     偏移，并进入状态 32
+    "keyword `union`"       偏移，并进入状态 33
+    "keyword `safe_union`"  偏移，并进入状态 34
+    "keyword `oneway`"      偏移，并进入状态 220
+    '@'                     偏移，并进入状态 35
+
+    valid_identifier                   转到状态 221
+    annotation                         转到状态 36
+    type_declaration_body              转到状态 37
+    interface_declaration              转到状态 38
+    typedef_declaration                转到状态 39
+    struct_or_union_keyword            转到状态 40
+    named_struct_or_union_declaration  转到状态 41
+    named_enum_declaration             转到状态 42
+
+
+状态 193
+
+   87 method_declaration: error_stmt •
+
+    $default  使用规则 87 以归约 (method_declaration)
+
+
+状态 194
+
+   38 interface_declarations: interface_declarations commentable_type_declaration •
+
+    $default  使用规则 38 以归约 (interface_declarations)
+
+
+状态 195
+
+   47 commentable_type_declaration: type_declaration •
+
+    $default  使用规则 47 以归约 (commentable_type_declaration)
+
+
+状态 196
+
+   39 interface_declarations: interface_declarations commentable_method_declaration •
+
+    $default  使用规则 39 以归约 (interface_declarations)
+
+
+状态 197
+
+   86 commentable_method_declaration: method_declaration •
+
+    $default  使用规则 86 以归约 (commentable_method_declaration)
+
+
+状态 198
+
+  131 array_type_base: "templated type" '<' "templated type" '<' type RSHIFT •
+
+    $default  使用规则 131 以归约 (array_type_base)
+
+
+状态 199
+
+   60 const_expr: const_expr '?' const_expr ':' • const_expr
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "integer value"         偏移，并进入状态 88
+    '+'                     偏移，并进入状态 89
+    '-'                     偏移，并进入状态 90
+    '!'                     偏移，并进入状态 91
+    '~'                     偏移，并进入状态 92
+    '('                     偏移，并进入状态 93
+
+    valid_type_name  转到状态 53
+    fqname           转到状态 94
+    const_expr       转到状态 222
+
+
+状态 200
+
+   21 annotation_string_values: "string literal" •
+
+    $default  使用规则 21 以归约 (annotation_string_values)
+
+
+状态 201
+
+   20 annotation_string_value: '{' annotation_string_values • '}'
+   22 annotation_string_values: annotation_string_values • ',' "string literal"
+
+    ','  偏移，并进入状态 223
+    '}'  偏移，并进入状态 224
+
+
+状态 202
+
+  106 commentable_field_declaration: doc_comments field_declaration •
+
+    $default  使用规则 106 以归约 (commentable_field_declaration)
+
+
+状态 203
+
+  103 struct_or_union_body: '{' field_declarations ignore_doc_comments '}' •
+
+    $default  使用规则 103 以归约 (struct_or_union_body)
+
+
+状态 204
+
+  112 compound_declaration: named_struct_or_union_declaration •
+
+    $default  使用规则 112 以归约 (compound_declaration)
+
+
+状态 205
+
+  111 annotated_compound_declaration: opt_annotations compound_declaration •
+
+    $default  使用规则 111 以归约 (annotated_compound_declaration)
+
+
+状态 206
+
+  113 compound_declaration: named_enum_declaration •
+
+    $default  使用规则 113 以归约 (compound_declaration)
+
+
+状态 207
+
+  110 field_declaration: annotated_compound_declaration ';' •
+
+    $default  使用规则 110 以归约 (field_declaration)
+
+
+状态 208
+
+  138 type_or_inplace_compound_declaration: annotated_compound_declaration ignore_doc_comments •
+
+    $default  使用规则 138 以归约 (type_or_inplace_compound_declaration)
+
+
+状态 209
+
+  109 field_declaration: type_or_inplace_compound_declaration valid_identifier • require_semicolon
+
+    ';'  偏移，并进入状态 16
+
+    $default  使用规则 25 以归约 (require_semicolon)
+
+    require_semicolon  转到状态 225
+
+
+状态 210
+
+  127 enum_values: error ',' commentable_enum_value •
+
+    $default  使用规则 127 以归约 (enum_values)
+
+
+状态 211
+
+  120 commentable_enum_value: doc_comments enum_value ignore_doc_comments •
+
+    $default  使用规则 120 以归约 (commentable_enum_value)
+
+
+状态 212
+
+   60 const_expr: const_expr • '?' const_expr ':' const_expr
+   61           | const_expr • LOGICAL_OR const_expr
+   62           | const_expr • LOGICAL_AND const_expr
+   63           | const_expr • '|' const_expr
+   64           | const_expr • '^' const_expr
+   65           | const_expr • '&' const_expr
+   66           | const_expr • EQUALITY const_expr
+   67           | const_expr • NEQ const_expr
+   68           | const_expr • '<' const_expr
+   69           | const_expr • '>' const_expr
+   70           | const_expr • LEQ const_expr
+   71           | const_expr • GEQ const_expr
+   72           | const_expr • LSHIFT const_expr
+   73           | const_expr • RSHIFT const_expr
+   74           | const_expr • '+' const_expr
+   75           | const_expr • '-' const_expr
+   76           | const_expr • '*' const_expr
+   77           | const_expr • '/' const_expr
+   78           | const_expr • '%' const_expr
+  123 enum_value: valid_identifier '=' const_expr •
+
+    '?'          偏移，并进入状态 116
+    LOGICAL_OR   偏移，并进入状态 117
+    LOGICAL_AND  偏移，并进入状态 118
+    '|'          偏移，并进入状态 119
+    '^'          偏移，并进入状态 120
+    '&'          偏移，并进入状态 121
+    EQUALITY     偏移，并进入状态 122
+    NEQ          偏移，并进入状态 123
+    '<'          偏移，并进入状态 124
+    '>'          偏移，并进入状态 125
+    LEQ          偏移，并进入状态 126
+    GEQ          偏移，并进入状态 127
+    LSHIFT       偏移，并进入状态 128
+    RSHIFT       偏移，并进入状态 129
+    '+'          偏移，并进入状态 130
+    '-'          偏移，并进入状态 131
+    '*'          偏移，并进入状态 132
+    '/'          偏移，并进入状态 133
+    '%'          偏移，并进入状态 134
+
+    $default  使用规则 123 以归约 (enum_value)
+
+
+状态 213
+
+  128 enum_values: enum_values ',' error • ',' commentable_enum_value
+
+    ','  偏移，并进入状态 226
+
+
+状态 214
+
+    6 doc_comments: doc_comments • doc_comment
+    8 ignore_doc_comments: doc_comments •
+  120 commentable_enum_value: doc_comments • enum_value ignore_doc_comments
+
+    "multiline comment"  偏移，并进入状态 2
+    "doc comment"        偏移，并进入状态 3
+    "identifier"         偏移，并进入状态 141
+
+    $default  使用规则 8 以归约 (ignore_doc_comments)
+
+    doc_comment       转到状态 11
+    valid_identifier  转到状态 143
+    enum_value        转到状态 186
+
+
+状态 215
+
+  119 enum_declaration_body: '{' enum_values ',' ignore_doc_comments • '}'
+
+    '}'  偏移，并进入状态 227
+
+
+状态 216
+
+  126 enum_values: enum_values ',' commentable_enum_value •
+
+    $default  使用规则 126 以归约 (enum_values)
+
+
+状态 217
+
+   46 commentable_type_declaration: doc_comments type_declaration •
+
+    $default  使用规则 46 以归约 (commentable_type_declaration)
+
+
+状态 218
+
+   85 commentable_method_declaration: doc_comments method_declaration •
+
+    $default  使用规则 85 以归约 (commentable_method_declaration)
+
+
+状态 219
+
+   55 interface_declaration_body: '{' interface_declarations ignore_doc_comments '}' •
+
+    $default  使用规则 55 以归约 (interface_declaration_body)
+
+
+状态 220
+
+   89 method_declaration: opt_annotations "keyword `oneway`" • valid_identifier '(' typed_vars ')' require_semicolon
+
+    "identifier"  偏移，并进入状态 141
+
+    valid_identifier  转到状态 228
+
+
+状态 221
+
+   88 method_declaration: opt_annotations valid_identifier • '(' typed_vars ')' require_semicolon
+   90                   | opt_annotations valid_identifier • '(' typed_vars ')' "keyword `generates`" '(' typed_vars ')' require_semicolon
+
+    '('  偏移，并进入状态 229
+
+
+状态 222
+
+   60 const_expr: const_expr • '?' const_expr ':' const_expr
+   60           | const_expr '?' const_expr ':' const_expr •
+   61           | const_expr • LOGICAL_OR const_expr
+   62           | const_expr • LOGICAL_AND const_expr
+   63           | const_expr • '|' const_expr
+   64           | const_expr • '^' const_expr
+   65           | const_expr • '&' const_expr
+   66           | const_expr • EQUALITY const_expr
+   67           | const_expr • NEQ const_expr
+   68           | const_expr • '<' const_expr
+   69           | const_expr • '>' const_expr
+   70           | const_expr • LEQ const_expr
+   71           | const_expr • GEQ const_expr
+   72           | const_expr • LSHIFT const_expr
+   73           | const_expr • RSHIFT const_expr
+   74           | const_expr • '+' const_expr
+   75           | const_expr • '-' const_expr
+   76           | const_expr • '*' const_expr
+   77           | const_expr • '/' const_expr
+   78           | const_expr • '%' const_expr
+
+    '?'          偏移，并进入状态 116
+    LOGICAL_OR   偏移，并进入状态 117
+    LOGICAL_AND  偏移，并进入状态 118
+    '|'          偏移，并进入状态 119
+    '^'          偏移，并进入状态 120
+    '&'          偏移，并进入状态 121
+    EQUALITY     偏移，并进入状态 122
+    NEQ          偏移，并进入状态 123
+    '<'          偏移，并进入状态 124
+    '>'          偏移，并进入状态 125
+    LEQ          偏移，并进入状态 126
+    GEQ          偏移，并进入状态 127
+    LSHIFT       偏移，并进入状态 128
+    RSHIFT       偏移，并进入状态 129
+    '+'          偏移，并进入状态 130
+    '-'          偏移，并进入状态 131
+    '*'          偏移，并进入状态 132
+    '/'          偏移，并进入状态 133
+    '%'          偏移，并进入状态 134
+
+    $default  使用规则 60 以归约 (const_expr)
+
+
+状态 223
+
+   22 annotation_string_values: annotation_string_values ',' • "string literal"
+
+    "string literal"  偏移，并进入状态 230
+
+
+状态 224
+
+   20 annotation_string_value: '{' annotation_string_values '}' •
+
+    $default  使用规则 20 以归约 (annotation_string_value)
+
+
+状态 225
+
+  109 field_declaration: type_or_inplace_compound_declaration valid_identifier require_semicolon •
+
+    $default  使用规则 109 以归约 (field_declaration)
+
+
+状态 226
+
+  128 enum_values: enum_values ',' error ',' • commentable_enum_value
+
+    "multiline comment"  偏移，并进入状态 2
+    "doc comment"        偏移，并进入状态 3
+    "identifier"         偏移，并进入状态 141
+
+    doc_comment             转到状态 6
+    doc_comments            转到状态 142
+    valid_identifier        转到状态 143
+    commentable_enum_value  转到状态 231
+    enum_value              转到状态 145
+
+
+状态 227
+
+  119 enum_declaration_body: '{' enum_values ',' ignore_doc_comments '}' •
+
+    $default  使用规则 119 以归约 (enum_declaration_body)
+
+
+状态 228
+
+   89 method_declaration: opt_annotations "keyword `oneway`" valid_identifier • '(' typed_vars ')' require_semicolon
+
+    '('  偏移，并进入状态 232
+
+
+状态 229
+
+   88 method_declaration: opt_annotations valid_identifier '(' • typed_vars ')' require_semicolon
+   90                   | opt_annotations valid_identifier '(' • typed_vars ')' "keyword `generates`" '(' typed_vars ')' require_semicolon
+
+    "multiline comment"  偏移，并进入状态 2
+    "doc comment"        偏移，并进入状态 3
+
+    ')'       使用规则 91 以归约 (typed_vars)
+    $default  使用规则 7 以归约 (ignore_doc_comments)
+
+    doc_comment           转到状态 6
+    doc_comments          转到状态 71
+    ignore_doc_comments   转到状态 233
+    typed_vars            转到状态 234
+    non_empty_typed_vars  转到状态 235
+    typed_var             转到状态 236
+
+
+状态 230
+
+   22 annotation_string_values: annotation_string_values ',' "string literal" •
+
+    $default  使用规则 22 以归约 (annotation_string_values)
+
+
+状态 231
+
+  128 enum_values: enum_values ',' error ',' commentable_enum_value •
+
+    $default  使用规则 128 以归约 (enum_values)
+
+
+状态 232
+
+   89 method_declaration: opt_annotations "keyword `oneway`" valid_identifier '(' • typed_vars ')' require_semicolon
+
+    "multiline comment"  偏移，并进入状态 2
+    "doc comment"        偏移，并进入状态 3
+
+    ')'       使用规则 91 以归约 (typed_vars)
+    $default  使用规则 7 以归约 (ignore_doc_comments)
+
+    doc_comment           转到状态 6
+    doc_comments          转到状态 71
+    ignore_doc_comments   转到状态 233
+    typed_vars            转到状态 237
+    non_empty_typed_vars  转到状态 235
+    typed_var             转到状态 236
+
+
+状态 233
+
+   95 typed_var: ignore_doc_comments • uncommented_typed_var
+
+    "fully-qualified name"  偏移，并进入状态 49
+    "identifier"            偏移，并进入状态 44
+    "keyword `interface`"   偏移，并进入状态 50
+    "type"                  偏移，并进入状态 51
+    "templated type"        偏移，并进入状态 52
+
+    valid_type_name        转到状态 53
+    fqname                 转到状态 54
+    fqtype                 转到状态 55
+    uncommented_typed_var  转到状态 238
+    array_type_base        转到状态 56
+    array_type             转到状态 57
+    type                   转到状态 239
+
+
+状态 234
+
+   88 method_declaration: opt_annotations valid_identifier '(' typed_vars • ')' require_semicolon
+   90                   | opt_annotations valid_identifier '(' typed_vars • ')' "keyword `generates`" '(' typed_vars ')' require_semicolon
+
+    ')'  偏移，并进入状态 240
+
+
+状态 235
+
+   92 typed_vars: non_empty_typed_vars •
+   94 non_empty_typed_vars: non_empty_typed_vars • ',' typed_var
+
+    ','  偏移，并进入状态 241
+
+    $default  使用规则 92 以归约 (typed_vars)
+
+
+状态 236
+
+   93 non_empty_typed_vars: typed_var •
+
+    $default  使用规则 93 以归约 (non_empty_typed_vars)
+
+
+状态 237
+
+   89 method_declaration: opt_annotations "keyword `oneway`" valid_identifier '(' typed_vars • ')' require_semicolon
+
+    ')'  偏移，并进入状态 242
+
+
+状态 238
+
+   95 typed_var: ignore_doc_comments uncommented_typed_var •
+
+    $default  使用规则 95 以归约 (typed_var)
+
+
+状态 239
+
+   96 uncommented_typed_var: type • valid_identifier ignore_doc_comments
+   97                      | type •
+
+    "identifier"  偏移，并进入状态 141
+
+    $default  使用规则 97 以归约 (uncommented_typed_var)
+
+    valid_identifier  转到状态 243
+
+
+状态 240
+
+   88 method_declaration: opt_annotations valid_identifier '(' typed_vars ')' • require_semicolon
+   90                   | opt_annotations valid_identifier '(' typed_vars ')' • "keyword `generates`" '(' typed_vars ')' require_semicolon
+
+    "keyword `generates`"  偏移，并进入状态 244
+    ';'                    偏移，并进入状态 16
+
+    $default  使用规则 25 以归约 (require_semicolon)
+
+    require_semicolon  转到状态 245
+
+
+状态 241
+
+   94 non_empty_typed_vars: non_empty_typed_vars ',' • typed_var
+
+    "multiline comment"  偏移，并进入状态 2
+    "doc comment"        偏移，并进入状态 3
+
+    $default  使用规则 7 以归约 (ignore_doc_comments)
+
+    doc_comment          转到状态 6
+    doc_comments         转到状态 71
+    ignore_doc_comments  转到状态 233
+    typed_var            转到状态 246
+
+
+状态 242
+
+   89 method_declaration: opt_annotations "keyword `oneway`" valid_identifier '(' typed_vars ')' • require_semicolon
+
+    ';'  偏移，并进入状态 16
+
+    $default  使用规则 25 以归约 (require_semicolon)
+
+    require_semicolon  转到状态 247
+
+
+状态 243
+
+   96 uncommented_typed_var: type valid_identifier • ignore_doc_comments
+
+    "multiline comment"  偏移，并进入状态 2
+    "doc comment"        偏移，并进入状态 3
+
+    $default  使用规则 7 以归约 (ignore_doc_comments)
+
+    doc_comment          转到状态 6
+    doc_comments         转到状态 71
+    ignore_doc_comments  转到状态 248
+
+
+状态 244
+
+   90 method_declaration: opt_annotations valid_identifier '(' typed_vars ')' "keyword `generates`" • '(' typed_vars ')' require_semicolon
+
+    '('  偏移，并进入状态 249
+
+
+状态 245
+
+   88 method_declaration: opt_annotations valid_identifier '(' typed_vars ')' require_semicolon •
+
+    $default  使用规则 88 以归约 (method_declaration)
+
+
+状态 246
+
+   94 non_empty_typed_vars: non_empty_typed_vars ',' typed_var •
+
+    $default  使用规则 94 以归约 (non_empty_typed_vars)
+
+
+状态 247
+
+   89 method_declaration: opt_annotations "keyword `oneway`" valid_identifier '(' typed_vars ')' require_semicolon •
+
+    $default  使用规则 89 以归约 (method_declaration)
+
+
+状态 248
+
+   96 uncommented_typed_var: type valid_identifier ignore_doc_comments •
+
+    $default  使用规则 96 以归约 (uncommented_typed_var)
+
+
+状态 249
+
+   90 method_declaration: opt_annotations valid_identifier '(' typed_vars ')' "keyword `generates`" '(' • typed_vars ')' require_semicolon
+
+    "multiline comment"  偏移，并进入状态 2
+    "doc comment"        偏移，并进入状态 3
+
+    ')'       使用规则 91 以归约 (typed_vars)
+    $default  使用规则 7 以归约 (ignore_doc_comments)
+
+    doc_comment           转到状态 6
+    doc_comments          转到状态 71
+    ignore_doc_comments   转到状态 233
+    typed_vars            转到状态 250
+    non_empty_typed_vars  转到状态 235
+    typed_var             转到状态 236
+
+
+状态 250
+
+   90 method_declaration: opt_annotations valid_identifier '(' typed_vars ')' "keyword `generates`" '(' typed_vars • ')' require_semicolon
+
+    ')'  偏移，并进入状态 251
+
+
+状态 251
+
+   90 method_declaration: opt_annotations valid_identifier '(' typed_vars ')' "keyword `generates`" '(' typed_vars ')' • require_semicolon
+
+    ';'  偏移，并进入状态 16
+
+    $default  使用规则 25 以归约 (require_semicolon)
+
+    require_semicolon  转到状态 252
+
+
+状态 252
+
+   90 method_declaration: opt_annotations valid_identifier '(' typed_vars ')' "keyword `generates`" '(' typed_vars ')' require_semicolon •
+
+    $default  使用规则 90 以归约 (method_declaration)

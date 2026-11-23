@@ -1,0 +1,19 @@
+[package]
+name        = "simrs-consttime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Constant-time primitives for crypto (table lookups, comparisons, GF arithmetic) -- no_std"
+
+[features]
+default = []
+std     = []
+
+[dependencies]
+simrs-consttime-macros = { workspace = true }
+
+[dev-dependencies]
+proptest = { workspace = true }
+
+[lints]
+workspace = true

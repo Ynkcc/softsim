@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Entries>
+    <Application>
+        <PackageName>com.qualcomm.qti.uim_remote</PackageName>
+        <SignatureHash>27196e386b875e76adf700e7ea84e4c6eee33dfa</SignatureHash>
+    </Application>
+    <Application>
+        <PackageName>com.redteamobile.roaming</PackageName>
+        <SignatureHash>16ecbd5bfa0c9601d5d469dc2ae49939c5406cfc</SignatureHash>
+    </Application>
+    <Application>
+        <PackageName>com.oplus.engineernetwork</PackageName>
+        <SignatureHash>57152bdfba78f435fa884585fdf2859684ba0316</SignatureHash>
+    </Application>
+    <Application>
+        <PackageName>com.softsim.uimremote.probe</PackageName>
+        <SignatureHash>a7ecf676aacdf31bc9cb595d200763001d7364a0</SignatureHash>
+    </Application>
+</Entries>

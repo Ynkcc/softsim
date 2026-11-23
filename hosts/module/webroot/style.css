@@ -1,0 +1,23 @@
+:root { color-scheme: light dark; }
+* { box-sizing: border-box; }
+body { font: 15px/1.55 system-ui, -apple-system, sans-serif; margin: 0 auto; padding: 16px 16px 32px; max-width: 720px; }
+header { display: flex; align-items: center; justify-content: space-between; }
+h1 { font-size: 22px; margin: 8px 0; }
+h2 { font-size: 16px; margin: 0 0 12px; }
+.badge { font-size: 12px; padding: 3px 10px; border-radius: 12px; background: #2a7; color: #fff; }
+.badge.off { background: #999; }
+.card { border: 1px solid rgba(128,128,128,.35); border-radius: 12px; padding: 14px 16px; margin: 12px 0; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+button { font: inherit; padding: 8px 16px; border: 1px solid rgba(128,128,128,.4); border-radius: 8px; background: transparent; cursor: pointer; }
+button.primary { background: #2a7; color: #fff; border-color: #2a7; }
+button.ghost { opacity: .8; }
+button:active { transform: translateY(1px); }
+label { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; }
+input, select { font: inherit; padding: 6px 10px; border: 1px solid rgba(128,128,128,.4); border-radius: 6px; background: transparent; min-width: 180px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-variant-numeric: tabular-nums; }
+.kv .k { opacity: .65; }
+.kv .v { text-align: right; word-break: break-all; }
+.hint { font-size: 12px; opacity: .7; }
+code { font-size: 12px; background: rgba(128,128,128,.15); padding: 1px 5px; border-radius: 4px; }
+pre { background: rgba(128,128,128,.1); border-radius: 8px; padding: 10px; max-height: 260px; overflow: auto; font-size: 12px; white-space: pre-wrap; word-break: break-all; }
+footer { text-align: center; font-size: 12px; opacity: .5; margin-top: 24px; }

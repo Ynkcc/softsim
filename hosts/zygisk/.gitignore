@@ -1,0 +1,15 @@
+
+/build/
+/out/
+
+# NDK build outputs
+/libs/
+/obj/
+
+# Packaged module outputs
+/out/
+
+# Local environment overrides
+local.properties
+*.swp
+*~

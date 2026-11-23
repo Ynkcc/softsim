@@ -1,0 +1,6 @@
+id=softsim_uimremote_probe
+name=SoftSim UIM Remote Probe
+author=softsim-rs
+version=v1
+versionCode=1
+description=Install UIM Remote probe as privileged app and allowlist its signature in UimRemoteClientService.

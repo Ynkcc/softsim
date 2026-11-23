@@ -1,0 +1,30 @@
+[package]
+name = "softsim-core"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lib]
+name = "softsim_core"
+crate-type = ["rlib", "staticlib", "cdylib"]
+
+[dependencies]
+aes = "0.8"
+iso7816 = "0.2.2"
+iso7816-tlv = "0.4.4"
+
+# Simrs USIM/SIM protocol stack is vendored in third_party/simrs so its
+# interfaces can be extended for softsim-specific needs without an external
+# path dependency outside this repository.
+simrs-card-api = { path = "../../../../third_party/simrs/crates/simrs-card-api" }
+simrs-fs = { path = "../../../../third_party/simrs/crates/simrs-fs" }
+simrs-gsm = { path = "../../../../third_party/simrs/crates/simrs-gsm" }
+simrs-milenage = { path = "../../../../third_party/simrs/crates/simrs-milenage" }
+simrs-sim = { path = "../../../../third_party/simrs/crates/simrs-sim", features = ["gsm", "usim"] }
+# golden_profile carries ~14 KB of EF data from the physical-card trace,
+# which exceeds profile-standard's 4 KB FsData capacity.
+simrs-usim = { path = "../../../../third_party/simrs/crates/simrs-usim", features = ["profile-full"] }
+
+[dev-dependencies]
+hex-literal = "0.4"

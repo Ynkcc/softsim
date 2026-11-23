@@ -1,0 +1,11 @@
+# SoftSIM configuration (key=value, consumed by softsim-cli)
+# Backend: bridge (physical SIM via TCP) | softsim (Rust core, via Zygisk)
+BACKEND=bridge
+# Frontend: aidl (Qualcomm ColorOS) | hidl (Lineage)
+FRONTEND=aidl
+# PC-side physical-card server address (host:port)
+BRIDGE_SERVER=192.168.0.104:9999
+# SIM slot passed to the bridge frontend
+SLOT=0
+# 1 = start bridge automatically after boot
+AUTOSTART=0

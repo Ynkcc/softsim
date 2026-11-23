@@ -1,0 +1,6 @@
+id=zygisk_softsim
+name=Zygisk SoftSIM
+version=0.1
+versionCode=1
+author=ynk
+description=Pure-Zygisk softsim-core running in root companion

@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+OUT="$ROOT/products/out"
+ACTION="${1:-help}"
+
+mkdir -p "$OUT"
+
+case "$ACTION" in
+  core)
+    cd "$ROOT/core/softsim"
+    cargo build --release --target aarch64-linux-android
+    ;;
+
+  core-test)
+    cd "$ROOT/core/softsim"
+    cargo test --workspace
+    ;;
+
+  bridge-server)
+    echo "PC-side physical-card backend (no build required):"
+    echo "  python3 $ROOT/backends/bridge/server/lmi_qmi_card_server.py"
+    echo "  python3 $ROOT/backends/bridge/server/oneplus_qmi_card_server.py"
+    ;;
+
+  bridge-client-aidl)
+    NDK="${ANDROID_NDK_HOME:-/opt/android-ndk}"
+    cmake -S "$ROOT/backends/bridge/client" -B "$OUT/bridge-client-aidl" \
+      -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+      -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-35 \
+      -DCMAKE_BUILD_TYPE=Release
+    cmake --build "$OUT/bridge-client-aidl" -j"$(nproc)"
+    ;;
+
+  bridge-client-hidl)
+    "$ROOT/backends/bridge/client/build-bridge.sh"
+    ;;
+
+  probe)
+    NDK="${ANDROID_NDK_HOME:-/opt/android-ndk}"
+    cmake -S "$ROOT/tools/probe" -B "$OUT/probe" \
+      -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+      -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-35 \
+      -DCMAKE_BUILD_TYPE=Release
+    cmake --build "$OUT/probe" -j"$(nproc)"
+    ;;
+
+  zygisk)
+    "$ROOT/hosts/zygisk/build.sh"
+    ;;
+
+  module)
+    "$ROOT/hosts/module/build.sh"
+    ;;
+
+  webui)
+    echo "KernelSU/APatch module WebUI lives in hosts/module/webroot/."
+    echo "Legacy standalone UI (already superseded): $ROOT/ui/web/index.html"
+    ;;
+
+  all)
+    "$0" core
+    "$0" bridge-client-aidl
+    "$0" zygisk
+    "$0" module
+    ;;
+
+  help|*)
+    sed -n '2,80p' "$0"
+    ;;
+esac
