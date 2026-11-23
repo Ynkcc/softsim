@@ -36,6 +36,7 @@ parcel/node_modules，离线即可在模块 webroot 内运行。
 ```
 softsim-cli status                    # JSON 状态，供 WebUI 直接解析
 softsim-cli config get|set <k> [v]    # 读写 config/softsim.conf
+softsim-cli server start|stop|status  # 启停设备本机物理卡服务端
 softsim-cli bridge start|stop|status  # 启停桥接前端（后台化、PID 管理）
 softsim-cli policy apply|show         # gsm.vsim.status / softsim_state / 数据槽
 softsim-cli log [lines]               # 查看 run/bridge.log
@@ -46,17 +47,19 @@ softsim-cli log [lines]               # 查看 run/bridge.log
   因此通过 `adb shell su -c` 或 `ksu.exec` 调用时**不会卡住**（曾因持有管道 fd 卡死）。
 - `status` 里的 `dumpsys` 带 `timeout 3`，避免偶发阻塞。
 
-## PC 侧物理卡服务端（C++，替代 Python）
+## 物理卡服务端（C++，设备本机运行）
+
+服务端**只在目标设备上运行**（不再有 PC/adb 模式，也没有 local 开关），通过模块内
+`bin/qmicli` 读本机物理卡，CLI/WebUI 均可管理：
 
 ```
-qmi-card-server start --adb 192.168.0.103:5555          # URI/slot/AID 全部自动探测
-qmi-card-server status
-qmi-card-server stop
-qmi-card-server run    # 前台
+softsim-cli server start           # 或 bin/qmi-card-server start
+softsim-cli server stop
+softsim-cli server status
 ```
 
-**全部参数可覆盖**（命令行 > `QMI_*` > `LMI_*`/`ONEPLUS_*` > 默认值）：
-`--adb` / `--uri` / `--slot` / `--aid` / `--qmicli` / `--libpath` / `--port` / `--timeout`。
+参数可覆盖（命令行 > `QMI_*` > `LMI_*`/`ONEPLUS_*` > 默认值）：
+`--uri` / `--slot` / `--aid` / `--qmicli` / `--libpath` / `--port` / `--timeout`。
 
 **自动探测**：`uri` / `slot` / `aid` 默认 `auto`，通过 `qmicli --uim-get-card-status`
 扫描 QRTR 节点（0..15），找到带 `usim (2)` 且 `ready` 的卡槽，读取其 AID。
@@ -69,15 +72,19 @@ qmi-card-server run    # 前台
 
 协议与 Python 版逐字节兼容：`OK <channel>` / `APDU <hex>` → `RSP <hex> | ERR <msg>` /
 `PING` → `PONG` / `BYE`。源码 `server/qmi_card_server.cpp`，
-`products/build.sh bridge-server` 同时产出 host(x86_64) 与 android(arm64) 版本。
+`products/build.sh bridge-server` 产出 **arm64 静态二进制**。
+
+**体积**：静态链接避免 `libc++_shared.so` 依赖；链接期 `llvm-strip --strip-all`
+把 14 MB 降到 **1.5 MB**（实测）。若仍需更小，可改用 `-Os -flto` + 精简 C++ 用法
+（`std::regex` 是主要体积来源），但 1.5 MB 已满足模块分发。
 
 ## 部署流程
 
-1. PC：`products/build.sh bridge-server`，然后
-   `products/out/bridge-server/host/qmi-card-server start --adb <物理卡设备> --slot N`。
-2. 设备安装 `softsim.zip`（KernelSU/APatch/Magisk），重启。
-3. 打开管理器里的 SoftSIM WebUI → 配置服务地址与 slot → 点「启动」→ 必要时「应用数据策略」。
-4. 等效命令行：`softsim-cli config set BRIDGE_SERVER <ip:port>; softsim-cli bridge start`。
+1. 设备安装 `softsim.zip`（KernelSU/APatch/Magisk），重启。
+2. 打开管理器里的 SoftSIM WebUI：服务端下拉选「启动」→ 客户端下拉选「启动」
+   （或「一键启动」）→ 必要时「应用数据策略」。
+3. 本机桥接时 `BRIDGE_SERVER` 用 `127.0.0.1:9999`；跨设备时填对方 IP。
+4. 等效命令行：`softsim-cli server start; softsim-cli bridge start`。
 
 ## 实测结论（2026-11-24，一加前端 + lmi 物理卡后端）
 

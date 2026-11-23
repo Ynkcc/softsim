@@ -3,8 +3,9 @@
 BACKEND=bridge
 # Frontend: aidl (Qualcomm ColorOS) | hidl (Lineage)
 FRONTEND=aidl
-# PC-side physical-card server address (host:port)
-BRIDGE_SERVER=192.168.0.104:9999
+# Physical-card server address (host:port). The server runs on-device;
+# 127.0.0.1:9999 works when the bridge frontend runs on the same device.
+BRIDGE_SERVER=127.0.0.1:9999
 # SIM slot passed to the bridge frontend (the frontend slot; server auto-detects the card slot)
 SLOT=0
 # 1 = start bridge automatically after boot
