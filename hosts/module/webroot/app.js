@@ -90,6 +90,7 @@ $('bridge-apply').onclick = () => {
 $('onekey-start').onclick = async () => {
   await run('server start', '服务端已启动');
   await run('bridge start', '客户端已启动');
+  await run('policy apply', '数据策略已应用');
 };
 $('onekey-stop').onclick = async () => {
   await run('bridge stop', '客户端已停止');

@@ -15,6 +15,13 @@
 #include "zygisk.hpp"
 #include "softsim.h"
 
+// Zygisk softsim companion is disabled by default: it binds the same UIM
+// Remote HAL as the bridge frontend, which competes for uimRemoteClient0.
+// Set -DSOFTSIM_ZYGISK_ENABLED=1 to build the companion back in.
+#ifndef SOFTSIM_ZYGISK_ENABLED
+#define SOFTSIM_ZYGISK_ENABLED 0
+#endif
+
 void run_softsim();
 
 extern "C" AIBinder *AServiceManager_getService(const char *name) __attribute__((weak));
@@ -38,6 +45,12 @@ static void write_all(int fd, const void *buf, size_t len) {
 static void companion_handler(int client) {
     char cmd;
     if (read(client, &cmd, 1) != 1) { close(client); return; }
+#if !SOFTSIM_ZYGISK_ENABLED
+    // Companion deliberately inert: do not bind HAL / start the card loop.
+    write_all(client, "DISABLED\n", 9);
+    close(client);
+    return;
+#endif
     static bool done = false;
     if (done) { write_all(client, "HAL_OK SS_0\n", 12); close(client); return; }
     done = true;
@@ -88,6 +101,10 @@ public:
     }
 
     void preAppSpecialize(zygisk::AppSpecializeArgs *args) override {
+#if !SOFTSIM_ZYGISK_ENABLED
+        (void)args;
+        return;  // do not connect companion at all when disabled
+#endif
         // connectCompanion must be called in preAppSpecialize (before sandbox).
         // Companion is idempotent; only the first call binds HAL/creates card.
         if (args != nullptr && args->nice_name != nullptr) {
