@@ -1,0 +1,6 @@
+id=zn_vsim_hook
+name=SoftSIM vSIM Property Hook (ZN)
+version=1.0
+versionCode=1
+author=ynk
+description=ZN module: observe/override gsm.vsim.status writes in qcrilNrd

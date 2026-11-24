@@ -68,6 +68,12 @@ async function loadAutostart() {
   $('AUTOSTART').value = r.stdout.trim() === '1' ? '1' : '0';
 }
 
+async function loadVsimMode() {
+  const r = await cli('vsim status');
+  const m = (r.stdout.match(/(-?\d+)/) || [0, '0'])[1];
+  $('VSIM_MODE').value = m;
+}
+
 async function run(args, ok) {
   toast('执行中…');
   const r = await cli(args);
@@ -97,6 +103,7 @@ $('onekey-stop').onclick = async () => {
   await run('server stop', '服务端已停止');
 };
 $('policy-apply').onclick = () => run('policy apply', '数据策略已应用');
+$('vsim-apply').onclick = () => run(`vsim mode ${$('VSIM_MODE').value}`, 'vSIM 模式已切换（约 1 秒生效）');
 
 $('save-config').onclick = async () => {
   await cli(`config set BACKEND ${$('BACKEND').value}`);
@@ -117,4 +124,5 @@ $('refresh-log').onclick = async () => {
   try { ksu.fullScreen && ksu.fullScreen(true); } catch (e) {}
   await refreshStatus();
   await loadAutostart();
+  await loadVsimMode();
 })();

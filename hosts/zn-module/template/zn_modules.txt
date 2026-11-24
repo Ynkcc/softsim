@@ -1,0 +1,1 @@
+name=qcrilNrd lib/zn_vsim_hook.so

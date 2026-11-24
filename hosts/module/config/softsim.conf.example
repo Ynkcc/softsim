@@ -10,3 +10,6 @@ BRIDGE_SERVER=127.0.0.1:9999
 SLOT=0
 # 1 = start bridge automatically after boot
 AUTOSTART=0
+# vSIM mark applied by the Zygisk hook in uimremoteclient (0=roaming vSIM, -1=none).
+# Managed via `softsim-cli vsim mode`; do not edit by hand while toggling.
+# VSIM_MODE=0

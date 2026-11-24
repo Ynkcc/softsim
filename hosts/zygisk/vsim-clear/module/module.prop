@@ -1,0 +1,6 @@
+id=vsim_switch
+name=SoftSIM vSIM Switch
+version=1.0
+versionCode=1
+author=ynk
+description=Live-toggle ColorOS vSIM mark (setVsimStatus/Id) for softsim bridge

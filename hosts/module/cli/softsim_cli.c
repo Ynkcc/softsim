@@ -425,6 +425,8 @@ static void usage(void) {
     printf("  softsim-cli config set <key> <value>   write a config value\n");
     printf("  softsim-cli server start|stop|status   control physical-card server\n");
     printf("  softsim-cli bridge start|stop|status   control bridge frontend\n");
+    printf("  softsim-cli vsim mode 0|-1             set vSIM mark (0=roaming, -1=none)\n");
+    printf("  softsim-cli vsim status                show current vSIM mode\n");
     printf("  softsim-cli policy apply|show          data policy (vsim_status/APN slot)\n");
     printf("  softsim-cli log [lines]                tail bridge log (default 50)\n");
     printf("  softsim-cli version\n");
@@ -438,6 +440,33 @@ int main(int argc, char **argv) {
     if (strcmp(cmd, "status") == 0) return cmd_status();
     if (strcmp(cmd, "version") == 0) { printf("%s\n", VERSION); return 0; }
     if (strcmp(cmd, "server") == 0 && argc >= 3) return server_ctl(argv[2]);
+    if (strcmp(cmd, "vsim") == 0) {
+        char p[512];
+        path_of("config/vsim_mode", p, sizeof(p));
+        if (argc >= 4 && strcmp(argv[2], "mode") == 0) {
+            int v = atoi(argv[3]);
+            if (v != 0 && v != -1) { fprintf(stderr, "mode must be 0 or -1\n"); return 1; }
+            char cmd[256];
+            /* persist.* must go through property_service (no -n) to actually
+             * survive reboot; non-persist test props above use -n. */
+            snprintf(cmd, sizeof(cmd), "%s persist.softsim.vsim.mode %d",
+                     find_resetprop(), v);
+            if (system(cmd) != 0) { fprintf(stderr, "failed to set persist.softsim.vsim.mode\n"); return 1; }
+            /* Keep the file mirror for WebUI status display. */
+            ensure_dir("config");
+            FILE *f = fopen(p, "w");
+            if (f) { fprintf(f, "%d\n", v); fclose(f); chmod(p, 0644); }
+            printf("vsim_mode=%d (Zygisk phone hook applies live via persist.softsim.vsim.mode)\n", v);
+            return 0;
+        }
+        if (argc >= 3 && strcmp(argv[2], "status") == 0) {
+            char buf[32] = {0};
+            run_cmd("getprop persist.softsim.vsim.mode", buf, sizeof(buf));
+            printf("vsim_mode=%s\n", buf[0] ? buf : "0");
+            return 0;
+        }
+        usage(); return 1;
+    }
     if (strcmp(cmd, "config") == 0) {
         if (argc >= 4 && strcmp(argv[2], "get") == 0) {
             char v[512];

@@ -45,7 +45,9 @@ WebUI：浏览器打开 `ui/web/index.html`。
 
 - `docs/design/架构与依赖.md`：分层、依赖方向、迁移说明
 - `docs/softsim/阶段的推进/`：softsim 本体推进记录（阶段 1–9）
-- `docs/verification/`：真机 PDN 验证
+- `docs/verification/`：真机 PDN 验证、`真机调试环境要点.md`（Zygisk/ZN 验证方式、
+  soft-reboot 兼容性、vsim 切换前置条件）、`vsim标记-ZN模块实验.md`（ZN 注入
+  qcrilNrd 实验与结论）
 - `docs/research/`：厂商方案分析
 - `docs/esim-on-vsim/`：eSIM on vSim 调研
 

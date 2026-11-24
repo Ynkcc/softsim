@@ -45,6 +45,7 @@ struct Config {
     std::string aid = "auto";
     int port = 9999;
     int timeout = 12;
+    int channel = 0;   // 0 = auto (open a new logical channel); >0 = reuse this channel
     bool discovered = false;
 };
 
@@ -66,6 +67,7 @@ void load_env(Config &c) {
     c.port = env_or_int("QMI_PORT", env_or_int("LMI_SERVER_PORT",
                         env_or_int("ONEPLUS_SERVER_PORT", c.port)));
     c.timeout = env_or_int("QMI_TIMEOUT", c.timeout);
+    c.channel = env_or_int("QMI_CHANNEL", c.channel);
 }
 
 int run_shell(const std::string &cmd, std::string &out) {
@@ -163,6 +165,13 @@ std::string parse_rsp(const std::string &out) {
 }
 
 int open_channel(const Config &c) {
+    // If a channel is explicitly configured, reuse it as-is (do not open a
+    // new one). Useful when a base channel is already live and qmicli's
+    // open-logical-channel would return a higher ID that the modem rejects.
+    if (c.channel > 0) {
+        std::fprintf(stderr, "[*] reusing configured channel=%d\n", c.channel);
+        return c.channel;
+    }
     std::string inner = qmi_prefix(c) + " --uim-open-logical-channel=" + c.slot + "," + c.aid;
     std::string out;
     run_shell(shell_for(c, inner), out);
@@ -331,6 +340,7 @@ void usage(const char *prog) {
               << "  --aid AID|auto    USIM AID (QMI_AID)\n"
               << "  --qmicli PATH     on-device qmicli (QMI_QMICLI)\n"
               << "  --libpath PATH    on-device LD_LIBRARY_PATH (QMI_LIBPATH)\n"
+              << "  --channel N       reuse channel N (0=open new; QMI_CHANNEL)\n"
               << "  --timeout N       command timeout (QMI_TIMEOUT, default 12)\n";
 }
 
@@ -354,6 +364,7 @@ int main(int argc, char **argv) {
         else if (a == "--aid") c.aid = next(i);
         else if (a == "--qmicli") c.qmicli = next(i);
         else if (a == "--libpath") c.libpath = next(i);
+        else if (a == "--channel") c.channel = std::atoi(next(i).c_str());
         else if (a == "--timeout") c.timeout = std::atoi(next(i).c_str());
         else if (a == "-h" || a == "--help") { usage(argv[0]); return 0; }
         else { std::cerr << "unknown option: " << a << "\n"; usage(argv[0]); return 1; }

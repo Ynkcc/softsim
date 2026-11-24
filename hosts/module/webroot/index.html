@@ -54,6 +54,18 @@
   </section>
 
   <section class="card">
+    <h2>vSIM 标记（实时切换）</h2>
+    <label>ColorOS 卡类型
+      <select id="VSIM_MODE">
+        <option value="0">全球上网 vSIM（ORoaming）</option>
+        <option value="-1">常规 SIM（无 vSIM 标记）</option>
+      </select>
+    </label>
+    <button id="vsim-apply" class="primary">应用 vSIM 模式</button>
+    <p class="hint">切换在 uimremoteclient 进程内实时生效（约 1 秒）。切换后若 UI 未更新，重启 bridge 前端即可。</p>
+  </section>
+
+  <section class="card">
     <h2>配置</h2>
     <label>后端模式
       <select id="BACKEND">
