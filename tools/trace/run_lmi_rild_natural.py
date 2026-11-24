@@ -18,6 +18,8 @@ import time
 
 import frida
 
+from frida_agent import build_source
+
 ADB = ['adb', '-s', '192.168.0.103:5555']
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, 'hook_lmi_uimremote.js')
@@ -43,7 +45,6 @@ def main():
     stamp = dt.datetime.now().strftime('%Y%m%d-%H%M%S')
     frida_log = os.path.join(HERE, f'lmi-rild-natural-{stamp}.log')
     cat_log = os.path.join(HERE, f'lmi-rild-natural-{stamp}.logcat.log')
-    src = open(SCRIPT, encoding='utf-8').read()
 
     adb('forward', 'tcp:27042', 'tcp:27042')
     adb('shell', "su -c 'kill -9 $(pidof uimremote_probe_hidl) 2>/dev/null'")
@@ -89,7 +90,8 @@ def main():
     for pid in new:
         try:
             session = dev.attach(pid)
-            script = session.create_script(f"var DRIVER_TAG = 'qcrild-{pid}';\n{src}")
+            script = session.create_script(
+                build_source(SCRIPT, prefix=f"var DRIVER_TAG = 'qcrild-{pid}';"))
             script.on('message', on_message)
             script.load()
             sessions.append(session)

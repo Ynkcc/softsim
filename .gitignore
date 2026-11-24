@@ -17,6 +17,10 @@ __pycache__/
 **/generated/
 third_party/hidl/hidl-gen-out/
 
+# Frida agent npm dependencies and temporary compiler entries
+tools/trace/node_modules/
+tools/trace/_agent-*.ts
+
 # Upstream third-party trees: kept locally for offline builds, not tracked.
 # Fetch pinned revisions with tools/bootstrap/fetch-deps.sh.
 third_party/libqmi/

@@ -18,6 +18,8 @@ import time
 
 import frida
 
+from frida_agent import build_source
+
 ADB = ['adb', '-s', '192.168.0.103:5555']
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, 'hook_lmi_uimremote.js')
@@ -42,10 +44,9 @@ def main():
     stamp = dt.datetime.now().strftime('%Y%m%d-%H%M%S')
     frida_log = os.path.join(HERE, f'lmi-uimremote-{stamp}.log')
     cat_log = os.path.join(HERE, f'lmi-uimremote-{stamp}.logcat.log')
-    src = open(SCRIPT, encoding='utf-8').read()
-    extra = ''
+    extra_scripts = ()
     if args.extra_script:
-        extra = '\n' + open(args.extra_script, encoding='utf-8').read()
+        extra_scripts = (args.extra_script,)
 
     adb('forward', 'tcp:27042', 'tcp:27042')
     pids = adb('shell', "su -c 'pidof qcrild'").stdout.split()
@@ -80,7 +81,8 @@ def main():
         try:
             probe_pid = dev.spawn([PROBE, args.instance, str(args.slot)])
             probe_session = dev.attach(probe_pid)
-            script = probe_session.create_script(f"var DRIVER_TAG = 'probe-{probe_pid}';\n{src}")
+            script = probe_session.create_script(
+                build_source(SCRIPT, prefix=f"var DRIVER_TAG = 'probe-{probe_pid}';"))
             script.on('message', on_message)
             script.load()
             print(f'[+] probe spawned (suspended) pid={probe_pid}')
@@ -100,7 +102,9 @@ def main():
     for pid in pids:
         try:
             session = dev.attach(int(pid))
-            script = session.create_script(f"var DRIVER_TAG = 'qcrild-{pid}';\n{src}{extra}")
+            script = session.create_script(
+                build_source(SCRIPT, *extra_scripts,
+                             prefix=f"var DRIVER_TAG = 'qcrild-{pid}';"))
             script.on('message', on_message)
             script.load()
             sessions.append(session)
@@ -134,7 +138,7 @@ def main():
                 try:
                     probe_session = dev.attach(probe_pid)
                     script = probe_session.create_script(
-                        f"var DRIVER_TAG = 'probe-{probe_pid}';\n{src}")
+                        build_source(SCRIPT, prefix=f"var DRIVER_TAG = 'probe-{probe_pid}';"))
                     script.on('message', on_message)
                     script.load()
                     sessions.append(probe_session)

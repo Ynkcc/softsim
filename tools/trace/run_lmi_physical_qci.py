@@ -12,6 +12,8 @@ import time
 
 import frida
 
+from frida_agent import build_source
+
 ADB = ['adb', '-s', '192.168.0.103:5555']
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, 'hook_lmi_physical_qci.js')
@@ -28,7 +30,6 @@ def main():
 
     stamp = dt.datetime.now().strftime('%Y%m%d-%H%M%S')
     out = os.path.join(HERE, f'lmi-physical-qci-{stamp}.log')
-    src = open(SCRIPT, encoding='utf-8').read()
 
     adb('forward', 'tcp:27042', 'tcp:27042')
 
@@ -60,7 +61,7 @@ def main():
         for pid in pids:
             s = dev.attach(pid)
             script = s.create_script(
-                f"var DRIVER_TAG = 'qcrild-{pid}';\n{src}")
+                build_source(SCRIPT, prefix=f"var DRIVER_TAG = 'qcrild-{pid}';"))
             script.on('message', on_message)
             script.load()
             sessions.append((s, script))
