@@ -17,6 +17,11 @@ case "$ACTION" in
     cargo test --workspace
     ;;
 
+  control)
+    cd "$ROOT/core/softsim"
+    cargo build --release --target aarch64-linux-android -p softsim-control
+    ;;
+
   bridge-server)
     "$ROOT/hosts/module/server/build.sh" "$ROOT/products/out/bridge-server"
     echo "On-device C++ server built at products/out/bridge-server/qmi-card-server (arm64 static)"
@@ -64,6 +69,7 @@ case "$ACTION" in
 
   all)
     "$0" core
+    "$0" control
     "$0" bridge-client-aidl
     "$0" zygisk
     "$0" module
