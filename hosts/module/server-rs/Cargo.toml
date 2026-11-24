@@ -1,0 +1,18 @@
+[package]
+name = "qmi-card-server"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.87"
+license = "MIT"
+
+[dependencies]
+chacha20 = "0.9"
+futures = { version = "0.3", default-features = false, features = ["executor", "std"] }
+hex = "0.4"
+hmac = "0.12"
+libc = "0.2"
+rm-client-core = "0.1.0"
+rm-qmi = { version = "0.1.0", features = ["qrtr"] }
+sha2 = "0.10"
+socket2 = "0.6"
+subtle = "2"

@@ -22,6 +22,11 @@ case "$ACTION" in
     echo "On-device C++ server built at products/out/bridge-server/qmi-card-server (arm64 static)"
     ;;
 
+  bridge-server-rs)
+    "$ROOT/hosts/module/server-rs/build.sh" "$ROOT/products/out/bridge-server-rs"
+    echo "On-device Rust server built at products/out/bridge-server-rs/qmi-card-server (arm64)"
+    ;;
+
   bridge-client-aidl)
     NDK="${ANDROID_NDK_HOME:-/opt/android-ndk}"
     cmake -S "$ROOT/backends/bridge/client" -B "$OUT/bridge-client-aidl" \

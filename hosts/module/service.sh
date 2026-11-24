@@ -7,8 +7,7 @@ MODDIR=${0%/*}
 chmod 0755 "$MODDIR/bin/softsim-cli" \
            "$MODDIR/bin/uimremote_bridge" \
            "$MODDIR/bin/uimremote_bridge_net" \
-           "$MODDIR/bin/qmi-card-server" \
-           "$MODDIR/bin/qmicli" 2>/dev/null
+           "$MODDIR/bin/qmi-card-server" 2>/dev/null
 chmod 0644 "$MODDIR/zygisk/arm64-v8a.so" 2>/dev/null
 mkdir -p "$MODDIR/run"
 

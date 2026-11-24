@@ -20,6 +20,7 @@ extern "C" void ABinderProcess_startThreadPool() __attribute__((weak));
 #include <cstring>
 #include <cstdlib>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -63,6 +64,34 @@ constexpr uint8_t kAtr[] = {
 int g_channel = 2;
 int g_sock = -1;
 static std::unique_ptr<secure_channel::Session> g_session;
+static std::mutex g_net_mu;  // serializes APDU + reconnect on the single socket
+std::atomic<bool> g_seen_indication{false};
+std::atomic<bool> g_waiting_radio{false};
+std::atomic<bool> g_reconnected{false};  // set after network reconnect; main loop re-pushes card
+
+int openNetworkChannel();  // defined below; used by reconnectNetworkChannel
+
+// Force-close and clear the current network connection.
+static void closeNetworkChannel() {
+    if (g_sock >= 0) {
+        shutdown(g_sock, SHUT_RDWR);
+        close(g_sock);
+        g_sock = -1;
+    }
+    g_session.reset();
+    g_channel = 2;
+}
+
+// Reconnect with short backoff. Returns the new channel (>0) or -1.
+static int reconnectNetworkChannel(int attempts = 3) {
+    for (int i = 0; i < attempts; ++i) {
+        if (i > 0) std::this_thread::sleep_for(std::chrono::milliseconds(400 * i));
+        closeNetworkChannel();
+        int ch = openNetworkChannel();
+        if (ch > 0 && g_sock >= 0) return ch;
+    }
+    return -1;
+}
 
 std::string toHex(const std::vector<uint8_t> &data);
 
@@ -171,18 +200,9 @@ int openNetworkChannel() {
     return ch > 0 ? ch : 2;
 }
 
-int bridgeApduTransmit(const uint8_t *cmd, size_t cmdLen,
-                       uint8_t *rsp, size_t rspCap, size_t *rspLen) {
-    if (cmdLen == 0 || rspCap == 0 || g_sock < 0) return -1;
-    std::vector<uint8_t> apdu(cmd, cmd + cmdLen);
-    apdu[0] = static_cast<uint8_t>((apdu[0] & 0xFC) | (g_channel & 0x03));
-    std::string line = "APDU " + toHex(apdu);
-    if (!sendLine(line)) return -1;
-    std::string answer = recvLine();
-    if (answer.rfind("RSP ", 0) != 0) {
-        std::fprintf(stderr, "[bridge] APDU failed: %s\n", answer.c_str());
-        return -1;
-    }
+// Parse "RSP <hex>" into the caller's buffer. Returns 0 on success.
+static int parseRsp(const std::string &answer, uint8_t *rsp, size_t rspCap, size_t *rspLen) {
+    if (answer.rfind("RSP ", 0) != 0) return -1;
     const std::string hex = answer.substr(4);
     size_t n = 0;
     for (size_t i = 0; i + 1 < hex.size() && n < rspCap; i += 2) {
@@ -200,8 +220,37 @@ int bridgeApduTransmit(const uint8_t *cmd, size_t cmdLen,
     return 0;
 }
 
-std::atomic<bool> g_seen_indication{false};
-std::atomic<bool> g_waiting_radio{false};
+int bridgeApduTransmit(const uint8_t *cmd, size_t cmdLen,
+                       uint8_t *rsp, size_t rspCap, size_t *rspLen) {
+    if (cmdLen == 0 || rspCap == 0) return -1;
+    std::lock_guard<std::mutex> lk(g_net_mu);
+
+    // One attempt, then reconnect+retry once. Modem tolerates a brief gap
+    // but flips card_state to ABSENT if a single APDU fails, so recovering
+    // within the same callback (before the response deadline) is essential.
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        if (g_sock < 0) {
+            if (reconnectNetworkChannel() < 0) {
+                std::fprintf(stderr, "[bridge] reconnect failed\n");
+                return -1;
+            }
+            std::fprintf(stderr, "[bridge] reconnected channel=%d\n", g_channel);
+            g_reconnected.store(true);
+        }
+        std::vector<uint8_t> apdu(cmd, cmd + cmdLen);
+        apdu[0] = static_cast<uint8_t>((apdu[0] & 0xFC) | (g_channel & 0x03));
+        std::string line = "APDU " + toHex(apdu);
+        bool sent = sendLine(line);
+        std::string answer = sent ? recvLine() : std::string();
+        if (parseRsp(answer, rsp, rspCap, rspLen) == 0) return 0;
+
+        std::fprintf(stderr, "[bridge] APDU failed (attempt %d): %s\n",
+                     attempt + 1, answer.c_str());
+        // Drop the stale connection; next loop reconnects from scratch.
+        closeNetworkChannel();
+    }
+    return -1;
+}
 
 std::string toHex(const std::vector<uint8_t> &data) {
     static const char digits[] = "0123456789ABCDEF";
@@ -532,6 +581,15 @@ int main(int argc, char **argv) {
     int retries = 0;
     for (;;) {
         std::this_thread::sleep_for(std::chrono::seconds(1));
+        // Network recovered: re-push the virtual card so the modem rebuilds
+        // its UIM session instead of staying in ABSENT after a failed APDU.
+        if (g_reconnected.exchange(false)) {
+            std::fprintf(stderr, "[bridge] re-push card after reconnect\n");
+            service->uimRemoteServiceClientEventReq(slot, conn);
+            service->uimRemoteServiceClientEventReq(slot, reset);
+            g_seen_indication.store(false);
+            last_retry = std::chrono::steady_clock::now();
+        }
         if (g_seen_indication.load() || retries >= 3) {
             continue;
         }

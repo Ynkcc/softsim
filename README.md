@@ -34,9 +34,8 @@ third_party/  →  外部源码：simrs（入库）、libqmi/libqrtr（bootstrap
 ./products/build.sh help          # 查看所有构建目标
 ./products/build.sh core          # 构建 Rust 核心
 ./products/build.sh zygisk        # 构建 Zygisk 模块 ZIP
-./tools/bootstrap/fetch-deps.sh  # 拉取 libqmi / libqrtr-glib（可选）
-python3 backends/bridge/server/lmi_qmi_card_server.py  # PC 侧物理卡后端
-python3 ui/daemon/control_server.py                       # WebUI 控制服务
+./products/build.sh bridge-server-rs  # 设备侧 Rust 物理卡服务端（rm-qmi 直连 QRTR）
+python3 ui/daemon/control_server.py   # WebUI 控制服务
 ```
 
 WebUI：浏览器打开 `ui/web/index.html`。
