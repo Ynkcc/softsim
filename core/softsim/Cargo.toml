@@ -3,6 +3,7 @@ members = [
     "crates/softsim-core",
     "crates/softsim-cli",
     "crates/softsim-control",
+    "crates/softsim-esim",
 ]
 # Vendored simrs stack lives in ../../third_party/simrs as a separate workspace
 # with its own license/lints; it is outside this workspace tree.
@@ -16,3 +17,4 @@ license = "MIT"
 [workspace.dependencies]
 softsim-core = { path = "crates/softsim-core" }
 softsim-control = { path = "crates/softsim-control" }
+softsim-esim = { path = "crates/softsim-esim", default-features = false }

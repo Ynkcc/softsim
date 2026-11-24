@@ -9,6 +9,7 @@ extern "C" {
 #endif
 
 typedef struct SoftSimSession SoftSimSession;
+typedef struct SoftSimProfile SoftSimProfile;
 
 typedef int32_t (*SoftSimAuthCallback)(
     void *ctx,
@@ -51,6 +52,34 @@ int32_t softsim_session_create_with_atr(
     const uint8_t *atr,
     int32_t atr_len,
     SoftSimSession **out);
+/* Runtime eSIM profile: credentials + EF overrides supplied after build time.
+ * The generated golden filesystem tree supplies the structure/FCP templates. */
+int32_t softsim_profile_create(SoftSimProfile **out);
+void softsim_profile_destroy(SoftSimProfile *profile);
+int32_t softsim_profile_set_key(SoftSimProfile *profile, const uint8_t *data, size_t len);
+int32_t softsim_profile_set_opc(SoftSimProfile *profile, const uint8_t *data, size_t len);
+int32_t softsim_profile_set_imsi(SoftSimProfile *profile, const uint8_t *data, size_t len);
+int32_t softsim_profile_set_iccid(SoftSimProfile *profile, const uint8_t *data, size_t len);
+int32_t softsim_profile_set_atr(SoftSimProfile *profile, const uint8_t *data, size_t len);
+int32_t softsim_profile_add_ef(
+    SoftSimProfile *profile,
+    uint16_t fid,
+    const uint8_t *data,
+    size_t len);
+int32_t softsim_profile_add_record(
+    SoftSimProfile *profile,
+    uint16_t fid,
+    uint8_t record,
+    const uint8_t *data,
+    size_t len);
+size_t softsim_profile_skipped_count(const SoftSimProfile *profile);
+uint16_t softsim_profile_skipped(const SoftSimProfile *profile, size_t index);
+int32_t softsim_session_create_with_profile(SoftSimProfile *profile, SoftSimSession **out);
+int32_t softsim_session_create_with_esim_manifest(
+    const uint8_t *json,
+    size_t len,
+    SoftSimSession **out);
+
 int32_t softsim_session_reset(SoftSimSession *session);
 int32_t softsim_apdu_transmit(
     SoftSimSession *session,

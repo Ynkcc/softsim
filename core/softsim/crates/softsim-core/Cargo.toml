@@ -11,8 +11,10 @@ crate-type = ["rlib", "staticlib", "cdylib"]
 
 [dependencies]
 aes = "0.8"
+hex = "0.4"
 iso7816 = "0.2.2"
 iso7816-tlv = "0.4.4"
+softsim-esim = { workspace = true }
 
 # Simrs USIM/SIM protocol stack is vendored in third_party/simrs so its
 # interfaces can be extended for softsim-specific needs without an external
@@ -28,3 +30,4 @@ simrs-usim = { path = "../../../../third_party/simrs/crates/simrs-usim", feature
 
 [dev-dependencies]
 hex-literal = "0.4"
+serde_json = "1"

@@ -26,7 +26,7 @@ third_party/  →  外部源码：simrs（入库）、libqmi/libqrtr（bootstrap
 | QTI AIDL | 桥接物理 SIM（TCP） | 高通 ColorOS + Zygisk，READY / PDN 通 |
 | QTI HIDL | 桥接物理 SIM（TCP） | Lineage，AUTH + PDN 通 |
 | QTI AIDL | softsim 本体 | APDU 链路通，`appState=4`，`gsm.sim.state` 仍 NOT_READY |
-| QTI AIDL | softsim 承载 eSIM | 规划中 |
+| QTI AIDL | softsim 承载 eSIM | profile 解析/软 eUICC APDU 骨架已就绪，RSP 下载待实现 |
 
 ## 快速开始
 
@@ -35,6 +35,7 @@ third_party/  →  外部源码：simrs（入库）、libqmi/libqrtr（bootstrap
 ./products/build.sh core          # 构建 Rust 核心
 ./products/build.sh zygisk        # 构建 Zygisk 模块 ZIP
 ./products/build.sh bridge-server-rs  # 设备侧 Rust 物理卡服务端（rm-qmi 直连 QRTR）
+./products/build.sh esim              # eSIM profile 解析 CLI（esim-cli）
 python3 ui/daemon/control_server.py   # WebUI 控制服务
 ```
 

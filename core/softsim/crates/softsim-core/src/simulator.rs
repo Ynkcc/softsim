@@ -95,6 +95,25 @@ impl SoftSim {
         sim
     }
 
+    /// Build a card from a runtime eSIM profile (credentials + EF overrides).
+    pub fn with_runtime_profile(profile: &mut crate::runtime_profile::RuntimeProfile) -> Self {
+        let mut sim = Self::new(Box::new(RejectAuthenticator));
+        let mut card = crate::simrs_backend::SimrsCard::with_runtime_profile(profile);
+        let _ = card.reset();
+        sim.iccid = profile.iccid.clone();
+        sim.imsi = profile.imsi.clone();
+        sim.simrs = Some(card);
+        sim
+    }
+
+    /// Build a card directly from a normalised eSIM manifest.
+    pub fn with_esim_manifest(
+        manifest: &softsim_esim::ProfileManifest,
+    ) -> Result<Self, &'static str> {
+        let mut profile = crate::runtime_profile::RuntimeProfile::from_manifest(manifest)?;
+        Ok(Self::with_runtime_profile(&mut profile))
+    }
+
     /// Reset card state on CARD_RESET: clear selected file, logical channels
     /// state and any pending GET RESPONSE data. Mirrors RedTea Card.reset().
     pub fn reset(&mut self) {

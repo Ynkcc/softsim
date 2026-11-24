@@ -9,6 +9,7 @@ use simrs_milenage::{MilenageParams, OperatorVariant, SubscriberKey};
 use simrs_sim::Sim;
 use simrs_usim::UsimApp;
 
+use crate::runtime_profile::{EfPatch, RuntimeProfile};
 use crate::simulator::golden_profile::{
     GOLDEN_ADF_TABLE, GOLDEN_FCP_TEMPLATES, GOLDEN_ICCID, GOLDEN_IMSI, GOLDEN_MF,
 };
@@ -24,14 +25,7 @@ impl SimrsCard {
     ///
     /// `ki` is the GSM COMP128 key, `k`/`opc` are the USIM Milenage credentials.
     pub fn new(ki: [u8; 16], k: [u8; 16], opc: [u8; 16], atr: &[u8]) -> Self {
-        Self::with_credentials(
-            ki,
-            k,
-            opc,
-            atr,
-            &GOLDEN_IMSI,
-            &GOLDEN_ICCID,
-        )
+        Self::with_credentials(ki, k, opc, atr, &GOLDEN_IMSI, &GOLDEN_ICCID)
     }
 
     /// Build a card from the generated golden filesystem tree and provision
@@ -73,6 +67,50 @@ impl SimrsCard {
         }
         if iccid.len() <= 10 {
             let _ = usim.patch_ef(fid_iccid, iccid);
+        }
+        Self {
+            sim: Sim::<MilenageParams, 256>::new(atr, gsm, usim),
+        }
+    }
+
+    /// Build a card from a runtime eSIM profile. The golden tree supplies the
+    /// modem-validated structure and FCP templates; profile EF contents are
+    /// patched by FID. Patches that do not fit a template EF are recorded in
+    /// `profile.skipped` for diagnostics.
+    pub fn with_runtime_profile(profile: &mut RuntimeProfile) -> Self {
+        let atr = AtrBytes::from_slice(&profile.atr).expect("ATR must be at most 33 bytes");
+        let mil = MilenageParams::with_defaults(
+            SubscriberKey::classify(profile.k),
+            OperatorVariant::operator_cipher(profile.opc),
+        );
+        let gsm = GsmApp::new(
+            &simrs_gsm::profile::REFERENCE_MF_GSM,
+            GsmSubscriberKey::classify(profile.ki),
+        );
+        let mut usim = UsimApp::new(&GOLDEN_MF, &GOLDEN_ADF_TABLE, mil);
+        usim.set_fcp_overrides(GOLDEN_FCP_TEMPLATES);
+        usim.set_first_auto_channel(2);
+
+        profile.skipped.clear();
+        if !profile.imsi.is_empty() {
+            let _ = usim.patch_ef(simrs_fs::Fid::new(0x6F07), &profile.imsi);
+        }
+        if !profile.iccid.is_empty() {
+            let _ = usim.patch_ef(simrs_fs::Fid::new(0x2FE2), &profile.iccid);
+        }
+        for patch in &profile.patches {
+            let (fid, result) = match patch {
+                EfPatch::Transparent { fid, data } => {
+                    (*fid, usim.patch_ef(simrs_fs::Fid::new(*fid), data))
+                }
+                EfPatch::Record { fid, record, data } => (
+                    *fid,
+                    usim.patch_ef_record(simrs_fs::Fid::new(*fid), *record, data),
+                ),
+            };
+            if result.is_err() {
+                profile.skipped.push(fid);
+            }
         }
         Self {
             sim: Sim::<MilenageParams, 256>::new(atr, gsm, usim),

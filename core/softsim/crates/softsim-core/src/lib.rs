@@ -1,12 +1,14 @@
 pub mod apdu;
 pub mod error;
 pub mod milenage;
+pub mod runtime_profile;
 pub mod simrs_backend;
 pub mod simulator;
 pub mod uim_remote;
 
 pub use error::ApduError;
 pub use milenage::{MilenageAuthenticator, MilenageConfig};
+pub use runtime_profile::{EfPatch, RuntimeProfile};
 pub use simulator::{AuthError, Authenticator, RejectAuthenticator, SelectedFile, SoftSim};
 pub use uim_remote::{
     APDU_STATUS_OK, ApduResponseCallback, EVENT_CARD_ERROR, EVENT_CARD_INSERTED,
@@ -213,6 +215,340 @@ pub unsafe extern "C" fn softsim_session_create_with_atr(
         };
         let session = Box::new(SoftSimSession {
             sim: Mutex::new(SoftSim::with_simrs(key, key, operator_cipher, atr_slice)),
+            transport: Mutex::new(None),
+        });
+        unsafe { *out = Box::into_raw(session) };
+        SOFTSIM_OK
+    }))
+    .unwrap_or(SOFTSIM_ERR_PANIC)
+}
+
+/// Creates an empty runtime eSIM profile for `softsim_session_create_with_profile`.
+///
+/// # Safety
+/// `out` must be writable. Destroy with `softsim_profile_destroy`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn softsim_profile_create(out: *mut *mut RuntimeProfile) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        if out.is_null() {
+            return SOFTSIM_ERR_NULL;
+        }
+        unsafe { *out = Box::into_raw(Box::new(RuntimeProfile::new())) };
+        SOFTSIM_OK
+    }))
+    .unwrap_or(SOFTSIM_ERR_PANIC)
+}
+
+/// Frees a runtime profile created by `softsim_profile_create`.
+///
+/// # Safety
+/// `profile` must be null or a pointer returned by `softsim_profile_create`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn softsim_profile_destroy(profile: *mut RuntimeProfile) {
+    if !profile.is_null() {
+        unsafe { drop(Box::from_raw(profile)) };
+    }
+}
+
+unsafe fn profile_bytes<'a>(data: *const u8, len: usize) -> Result<&'a [u8], c_int> {
+    if data.is_null() && len != 0 {
+        return Err(SOFTSIM_ERR_NULL);
+    }
+    if len > isize::MAX as usize {
+        return Err(SOFTSIM_ERR_BAD_LEN);
+    }
+    if len == 0 {
+        Ok(&[])
+    } else {
+        Ok(unsafe { std::slice::from_raw_parts(data, len) })
+    }
+}
+
+/// Sets the 16-byte Milenage K (also used as GSM Ki).
+///
+/// # Safety
+/// `data` must point to `len` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn softsim_profile_set_key(
+    profile: *mut RuntimeProfile,
+    data: *const u8,
+    len: usize,
+) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        if profile.is_null() {
+            return SOFTSIM_ERR_NULL;
+        }
+        let bytes = match unsafe { profile_bytes(data, len) } {
+            Ok(bytes) => bytes,
+            Err(code) => return code,
+        };
+        if unsafe { &mut *profile }.set_key(bytes) {
+            SOFTSIM_OK
+        } else {
+            SOFTSIM_ERR_BAD_LEN
+        }
+    }))
+    .unwrap_or(SOFTSIM_ERR_PANIC)
+}
+
+/// Sets the 16-byte Milenage OPc.
+///
+/// # Safety
+/// `data` must point to `len` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn softsim_profile_set_opc(
+    profile: *mut RuntimeProfile,
+    data: *const u8,
+    len: usize,
+) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        if profile.is_null() {
+            return SOFTSIM_ERR_NULL;
+        }
+        let bytes = match unsafe { profile_bytes(data, len) } {
+            Ok(bytes) => bytes,
+            Err(code) => return code,
+        };
+        if unsafe { &mut *profile }.set_opc(bytes) {
+            SOFTSIM_OK
+        } else {
+            SOFTSIM_ERR_BAD_LEN
+        }
+    }))
+    .unwrap_or(SOFTSIM_ERR_PANIC)
+}
+
+/// Sets the raw EF_IMSI bytes (TS 31.102 BCD, up to 9 bytes).
+///
+/// # Safety
+/// `data` must point to `len` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn softsim_profile_set_imsi(
+    profile: *mut RuntimeProfile,
+    data: *const u8,
+    len: usize,
+) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        if profile.is_null() {
+            return SOFTSIM_ERR_NULL;
+        }
+        let bytes = match unsafe { profile_bytes(data, len) } {
+            Ok(bytes) => bytes,
+            Err(code) => return code,
+        };
+        if unsafe { &mut *profile }.set_imsi(bytes) {
+            SOFTSIM_OK
+        } else {
+            SOFTSIM_ERR_BAD_LEN
+        }
+    }))
+    .unwrap_or(SOFTSIM_ERR_PANIC)
+}
+
+/// Sets the raw EF.ICCID bytes (nibble-swapped BCD, up to 10 bytes).
+///
+/// # Safety
+/// `data` must point to `len` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn softsim_profile_set_iccid(
+    profile: *mut RuntimeProfile,
+    data: *const u8,
+    len: usize,
+) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        if profile.is_null() {
+            return SOFTSIM_ERR_NULL;
+        }
+        let bytes = match unsafe { profile_bytes(data, len) } {
+            Ok(bytes) => bytes,
+            Err(code) => return code,
+        };
+        if unsafe { &mut *profile }.set_iccid(bytes) {
+            SOFTSIM_OK
+        } else {
+            SOFTSIM_ERR_BAD_LEN
+        }
+    }))
+    .unwrap_or(SOFTSIM_ERR_PANIC)
+}
+
+/// Sets a custom ATR (max 33 bytes).
+///
+/// # Safety
+/// `data` must point to `len` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn softsim_profile_set_atr(
+    profile: *mut RuntimeProfile,
+    data: *const u8,
+    len: usize,
+) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        if profile.is_null() {
+            return SOFTSIM_ERR_NULL;
+        }
+        let bytes = match unsafe { profile_bytes(data, len) } {
+            Ok(bytes) => bytes,
+            Err(code) => return code,
+        };
+        if unsafe { &mut *profile }.set_atr(bytes) {
+            SOFTSIM_OK
+        } else {
+            SOFTSIM_ERR_BAD_LEN
+        }
+    }))
+    .unwrap_or(SOFTSIM_ERR_PANIC)
+}
+
+/// Adds a transparent EF content override by FID.
+///
+/// # Safety
+/// `data` must point to `len` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn softsim_profile_add_ef(
+    profile: *mut RuntimeProfile,
+    fid: u16,
+    data: *const u8,
+    len: usize,
+) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        if profile.is_null() {
+            return SOFTSIM_ERR_NULL;
+        }
+        let bytes = match unsafe { profile_bytes(data, len) } {
+            Ok(bytes) => bytes,
+            Err(code) => return code,
+        };
+        if unsafe { &mut *profile }.add_ef(fid, bytes) {
+            SOFTSIM_OK
+        } else {
+            SOFTSIM_ERR_BAD_LEN
+        }
+    }))
+    .unwrap_or(SOFTSIM_ERR_PANIC)
+}
+
+/// Adds one record override for a linear-fixed/cyclic EF (record numbering starts at 1).
+///
+/// # Safety
+/// `data` must point to `len` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn softsim_profile_add_record(
+    profile: *mut RuntimeProfile,
+    fid: u16,
+    record: u8,
+    data: *const u8,
+    len: usize,
+) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        if profile.is_null() {
+            return SOFTSIM_ERR_NULL;
+        }
+        let bytes = match unsafe { profile_bytes(data, len) } {
+            Ok(bytes) => bytes,
+            Err(code) => return code,
+        };
+        if unsafe { &mut *profile }.add_record(fid, record, bytes) {
+            SOFTSIM_OK
+        } else {
+            SOFTSIM_ERR_BAD_LEN
+        }
+    }))
+    .unwrap_or(SOFTSIM_ERR_PANIC)
+}
+
+/// Number of EF patches that did not fit the golden template.
+///
+/// # Safety
+/// `profile` must be null or a live pointer from `softsim_profile_create`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn softsim_profile_skipped_count(profile: *const RuntimeProfile) -> usize {
+    if profile.is_null() {
+        return 0;
+    }
+    unsafe { &*profile }.skipped.len()
+}
+
+/// Returns the `index`-th skipped FID, or 0 when out of range.
+///
+/// # Safety
+/// `profile` must be null or a live pointer from `softsim_profile_create`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn softsim_profile_skipped(
+    profile: *const RuntimeProfile,
+    index: usize,
+) -> u16 {
+    if profile.is_null() {
+        return 0;
+    }
+    unsafe { &*profile }
+        .skipped
+        .get(index)
+        .copied()
+        .unwrap_or(0)
+}
+
+/// Creates a session from a runtime eSIM profile. The profile stays owned by
+/// the caller and may be destroyed after this call.
+///
+/// # Safety
+/// `profile` must be a live pointer from `softsim_profile_create`; `out` must be writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn softsim_session_create_with_profile(
+    profile: *mut RuntimeProfile,
+    out: *mut *mut SoftSimSession,
+) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        if profile.is_null() || out.is_null() {
+            return SOFTSIM_ERR_NULL;
+        }
+        let sim = SoftSim::with_runtime_profile(unsafe { &mut *profile });
+        let skipped = unsafe { &*profile }.skipped.len();
+        if skipped > 0 {
+            eprintln!("softsim: {skipped} profile EF patches skipped (not in template)");
+        }
+        let session = Box::new(SoftSimSession {
+            sim: Mutex::new(sim),
+            transport: Mutex::new(None),
+        });
+        unsafe { *out = Box::into_raw(session) };
+        SOFTSIM_OK
+    }))
+    .unwrap_or(SOFTSIM_ERR_PANIC)
+}
+
+/// Creates a session directly from a `ProfileManifest` JSON document produced
+/// by `esim-cli manifest`.
+///
+/// # Safety
+/// `json` must point to `len` readable bytes; `out` must be writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn softsim_session_create_with_esim_manifest(
+    json: *const u8,
+    len: usize,
+    out: *mut *mut SoftSimSession,
+) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        if json.is_null() || out.is_null() {
+            return SOFTSIM_ERR_NULL;
+        }
+        let bytes = match unsafe { profile_bytes(json, len) } {
+            Ok(bytes) => bytes,
+            Err(code) => return code,
+        };
+        let text = match std::str::from_utf8(bytes) {
+            Ok(text) => text,
+            Err(_) => return SOFTSIM_ERR_BAD_LEN,
+        };
+        let manifest = match softsim_esim::parse_manifest_json(text) {
+            Ok(manifest) => manifest,
+            Err(_) => return SOFTSIM_ERR_INTERNAL,
+        };
+        let sim = match SoftSim::with_esim_manifest(&manifest) {
+            Ok(sim) => sim,
+            Err(_) => return SOFTSIM_ERR_INTERNAL,
+        };
+        let session = Box::new(SoftSimSession {
+            sim: Mutex::new(sim),
             transport: Mutex::new(None),
         });
         unsafe { *out = Box::into_raw(session) };
