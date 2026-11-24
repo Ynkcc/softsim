@@ -10,7 +10,8 @@ CXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android35-clan
 STRIP="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
 
 # Static: no libc++_shared.so dependency; strip at link time: 14 MB -> ~1.5 MB.
-"$CXX" -std=c++17 -O2 -Wall -Wextra -static \
+INC="$HERE/../../../interfaces"
+"$CXX" -std=c++17 -O2 -Wall -Wextra -static -I"$INC" \
   -o "$OUT/qmi-card-server" "$HERE/qmi_card_server.cpp"
 "$STRIP" --strip-all "$OUT/qmi-card-server"
 

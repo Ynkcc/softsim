@@ -192,6 +192,10 @@ static int run_module_binary(const char *rel, char *const argv[], int argc) {
 }
 
 static int server_ctl(const char *action) {
+    /* Pass the shared password to the server daemon (fork inherits env). */
+    char pass[256];
+    snprintf(pass, sizeof(pass), "%s", conf_get_default("BRIDGE_PASSWORD", ""));
+    if (pass[0]) setenv("QMI_PASSWORD", pass, 1);
     char *a[] = { (char *)action };
     return run_module_binary(SERVER_BIN_REL, a, 1);
 }
@@ -227,9 +231,10 @@ static int bridge_start(void) {
     }
     /* conf_get_default uses a shared static buffer: copy both values before
      * the second call overwrites the first. */
-    char server[512], slot[32];
+    char server[512], slot[32], password[256];
     snprintf(server, sizeof(server), "%s", conf_get_default("BRIDGE_SERVER", "192.168.0.104:9999"));
     snprintf(slot, sizeof(slot), "%s", conf_get_default("SLOT", "0"));
+    snprintf(password, sizeof(password), "%s", conf_get_default("BRIDGE_PASSWORD", ""));
 
     pid_t pid = fork();
     if (pid < 0) { perror("fork"); return 3; }
@@ -249,6 +254,7 @@ static int bridge_start(void) {
         /* drop any other inherited descriptors (e.g. the adb/ksu.exec pipe) */
         for (int i = 3; i < 256; i++) close(i);
         setenv("BRIDGE_SERVER", server, 1);
+        if (password[0]) setenv("BRIDGE_PASSWORD", password, 1);
         char *argv[] = { bin, (char *)slot, "no-server", NULL };
         execv(bin, argv);
         _exit(127);

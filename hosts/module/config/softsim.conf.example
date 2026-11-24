@@ -8,6 +8,11 @@ FRONTEND=aidl
 BRIDGE_SERVER=127.0.0.1:9999
 # SIM slot passed to the bridge frontend (the frontend slot; server auto-detects the card slot)
 SLOT=0
+# Shared secret for the encrypted bridge channel (both server and client read this).
+# When set, the client authenticates with HMAC-SHA256 and all APDU traffic is
+# ChaCha20-encrypted. CHANGE THIS before real deployment. Leave empty to keep
+# the legacy plaintext protocol (only safe on a trusted LAN).
+BRIDGE_PASSWORD=changeme-please-replace
 # 1 = start bridge automatically after boot
 AUTOSTART=0
 # vSIM mark applied by the Zygisk hook in uimremoteclient (0=roaming vSIM, -1=none).

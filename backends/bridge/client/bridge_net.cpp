@@ -24,9 +24,12 @@ extern "C" void ABinderProcess_startThreadPool() __attribute__((weak));
 #include <thread>
 #include <vector>
 #include <arpa/inet.h>
+#include <netdb.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
+
+#include "secure_channel.h"
 
 #include "softsim.h"
 
@@ -59,6 +62,7 @@ constexpr uint8_t kAtr[] = {
 
 int g_channel = 2;
 int g_sock = -1;
+static std::unique_ptr<secure_channel::Session> g_session;
 
 std::string toHex(const std::vector<uint8_t> &data);
 
@@ -66,8 +70,19 @@ static std::string serverAddress() {
     const char *env = std::getenv("BRIDGE_SERVER");
     return env != nullptr ? env : "192.168.0.104:9999";
 }
+static std::string bridgePassword() {
+    const char *env = std::getenv("BRIDGE_PASSWORD");
+    return env != nullptr ? env : "";
+}
 
-static std::string recvLine() {
+// Send one plaintext line — encrypted when a session is active.
+static bool sendLine(const std::string &plain) {
+    std::string wire = g_session ? g_session->seal(plain) : plain;
+    wire += "\n";
+    return send(g_sock, wire.data(), wire.size(), 0) == static_cast<ssize_t>(wire.size());
+}
+
+static std::string recvLineRaw() {
     std::string line;
     char buf[256];
     while (true) {
@@ -75,31 +90,80 @@ static std::string recvLine() {
         if (n <= 0) break;
         line.append(buf, static_cast<size_t>(n));
         auto pos = line.find('\n');
-        if (pos != std::string::npos) {
-            std::string result = line.substr(0, pos);
-            return result;
-        }
+        if (pos != std::string::npos) return line.substr(0, pos);
     }
     return line;
 }
 
+static std::string recvLine() {
+    std::string wire = recvLineRaw();
+    if (!g_session) return wire;
+    std::string plain;
+    if (!g_session->open(wire, plain)) {
+        std::fprintf(stderr, "[bridge] encrypted frame auth failed\n");
+        return "";
+    }
+    return plain;
+}
+
 int openNetworkChannel() {
     std::string addr = serverAddress();
-    auto colon = addr.find(':');
-    std::string host = addr.substr(0, colon);
+    // Split on the LAST colon so IPv6 literals ([::1]:9999) and hostnames
+    // with a port both work. A bare hostname (no colon) defaults to 9999.
+    auto colon = addr.rfind(':');
+    std::string host = colon == std::string::npos ? addr : addr.substr(0, colon);
     int port = colon == std::string::npos ? 9999 : std::atoi(addr.c_str() + colon + 1);
-    g_sock = socket(AF_INET, SOCK_STREAM, 0);
-    if (g_sock < 0) return -1;
-    sockaddr_in sa{};
-    sa.sin_family = AF_INET;
-    sa.sin_port = htons(static_cast<uint16_t>(port));
-    inet_pton(AF_INET, host.c_str(), &sa.sin_addr);
-    if (connect(g_sock, reinterpret_cast<sockaddr *>(&sa), sizeof(sa)) != 0) {
-        std::fprintf(stderr, "[bridge] connect %s failed\n", addr.c_str());
-        close(g_sock);
-        g_sock = -1;
+    // Strip brackets from IPv6 literals: [::1] -> ::1
+    if (host.size() >= 2 && host.front() == '[' && host.back() == ']')
+        host = host.substr(1, host.size() - 2);
+
+    // Resolve via getaddrinfo so hostnames, IPv4 and IPv6 all work.
+    addrinfo hints{};
+    hints.ai_family = AF_UNSPEC;
+    hints.ai_socktype = SOCK_STREAM;
+    addrinfo *res = nullptr;
+    std::string portStr = std::to_string(port);
+    int grc = getaddrinfo(host.c_str(), portStr.c_str(), &hints, &res);
+    if (grc != 0 || res == nullptr) {
+        std::fprintf(stderr, "[bridge] resolve %s failed: %s\n", host.c_str(),
+                     grc == 0 ? "no result" : gai_strerror(grc));
+        if (res) freeaddrinfo(res);
         return -1;
     }
+    g_sock = -1;
+    for (addrinfo *ai = res; ai != nullptr; ai = ai->ai_next) {
+        int fd = socket(ai->ai_family, ai->ai_socktype, ai->ai_protocol);
+        if (fd < 0) continue;
+        if (connect(fd, ai->ai_addr, ai->ai_addrlen) == 0) {
+            g_sock = fd;
+            break;
+        }
+        close(fd);
+    }
+    freeaddrinfo(res);
+    if (g_sock < 0) {
+        std::fprintf(stderr, "[bridge] connect %s failed\n", addr.c_str());
+        return -1;
+    }
+
+    // Authenticated encrypted handshake (only when BRIDGE_PASSWORD is set).
+    g_session.reset();
+    std::string password = bridgePassword();
+    if (!password.empty()) {
+        uint8_t nonce[16];
+        for (int i = 0; i < 16; ++i) nonce[i] = static_cast<uint8_t>(std::rand() & 0xff);
+        g_session.reset(new secure_channel::Session(password, nonce));
+        uint8_t tag[32];
+        g_session->helloTag(nonce, tag);
+        std::string hello = "HELLO " + secure_channel::hex(nonce, 16) + " " +
+                            secure_channel::hex(tag, 32) + "\n";
+        if (send(g_sock, hello.data(), hello.size(), 0) != static_cast<ssize_t>(hello.size())) {
+            std::fprintf(stderr, "[bridge] send HELLO failed\n");
+            return -1;
+        }
+        std::fprintf(stderr, "[bridge] authenticated handshake sent\n");
+    }
+
     std::string greeting = recvLine();
     std::fprintf(stderr, "[bridge] server greeting: %s\n", greeting.c_str());
     int ch = 2;
@@ -112,8 +176,8 @@ int bridgeApduTransmit(const uint8_t *cmd, size_t cmdLen,
     if (cmdLen == 0 || rspCap == 0 || g_sock < 0) return -1;
     std::vector<uint8_t> apdu(cmd, cmd + cmdLen);
     apdu[0] = static_cast<uint8_t>((apdu[0] & 0xFC) | (g_channel & 0x03));
-    std::string line = "APDU " + toHex(apdu) + "\n";
-    if (send(g_sock, line.data(), line.size(), 0) != static_cast<ssize_t>(line.size())) return -1;
+    std::string line = "APDU " + toHex(apdu);
+    if (!sendLine(line)) return -1;
     std::string answer = recvLine();
     if (answer.rfind("RSP ", 0) != 0) {
         std::fprintf(stderr, "[bridge] APDU failed: %s\n", answer.c_str());

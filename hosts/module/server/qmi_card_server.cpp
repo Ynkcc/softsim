@@ -27,6 +27,7 @@
 #include <cstring>
 #include <iostream>
 #include <mutex>
+#include "secure_channel.h"
 #include <regex>
 #include <sstream>
 #include <string>
@@ -45,7 +46,12 @@ struct Config {
     std::string aid = "auto";
     int port = 9999;
     int timeout = 12;
-    int channel = 0;   // 0 = auto (open a new logical channel); >0 = reuse this channel
+    // Default to the base logical channel 1, which is always live and does
+    // not need --uim-open-logical-channel. Opening a new channel on each
+    // start exhausts modem resources (InsufficientResources) and yields a
+    // channel ID the modem rejects. Set 0 to force opening a new channel.
+    int channel = 1;
+    std::string password;  // if non-empty, require encrypted HELLO handshake
     bool discovered = false;
 };
 
@@ -68,6 +74,7 @@ void load_env(Config &c) {
                         env_or_int("ONEPLUS_SERVER_PORT", c.port)));
     c.timeout = env_or_int("QMI_TIMEOUT", c.timeout);
     c.channel = env_or_int("QMI_CHANNEL", c.channel);
+    c.password = env_or("QMI_PASSWORD", env_or("SOFTSIM_PASSWORD", ""));
 }
 
 int run_shell(const std::string &cmd, std::string &out) {
@@ -177,8 +184,15 @@ int open_channel(const Config &c) {
     run_shell(shell_for(c, inner), out);
     static const std::regex num(R"(completed:\s*(\d+))");
     std::smatch m;
-    if (std::regex_search(out, m, num)) return std::atoi(m[1].str().c_str());
-    return 2;
+    if (std::regex_search(out, m, num)) {
+        int ch = std::atoi(m[1].str().c_str());
+        if (ch > 0) return ch;
+    }
+    // open failed (e.g. InsufficientResources because a logical channel is
+    // already open). Fall back to channel 1, the base logical channel that
+    // stays valid across restarts — NOT 2, which the modem rejects.
+    std::fprintf(stderr, "[!] open logical channel failed; falling back to channel=1\n");
+    return 1;
 }
 
 struct ApduResult { bool ok; std::string rsp, err; };
@@ -201,30 +215,81 @@ void log_line(const std::string &s) {
     std::cout << s << std::endl;
 }
 
-void handle_client(int fd, const Config &c, int channel) {
-    std::string greet = "OK " + std::to_string(channel) + "\n";
-    if (send(fd, greet.data(), greet.size(), 0) < 0) { close(fd); return; }
+// Read one newline-terminated line from fd. Returns false on EOF/error.
+static bool read_line(int fd, std::string &pending, std::string &line) {
     char buf[8192];
-    std::string pending;
     for (;;) {
-        ssize_t n = recv(fd, buf, sizeof(buf), 0);
-        if (n <= 0) break;
-        pending.append(buf, static_cast<size_t>(n));
-        size_t nl;
-        while ((nl = pending.find('\n')) != std::string::npos) {
-            std::string line = pending.substr(0, nl);
+        size_t nl = pending.find('\n');
+        if (nl != std::string::npos) {
+            line = pending.substr(0, nl);
             pending.erase(0, nl + 1);
             if (!line.empty() && line.back() == '\r') line.pop_back();
-            if (line.rfind("APDU ", 0) == 0) {
-                ApduResult r = send_apdu(c, channel, line.substr(5));
-                std::string reply = r.ok ? "RSP " + r.rsp + "\n" : "ERR " + r.err + "\n";
-                send(fd, reply.data(), reply.size(), 0);
-            } else if (line == "PING") {
-                send(fd, "PONG\n", 5, 0);
-            } else if (line == "BYE") {
-                close(fd);
-                return;
+            return true;
+        }
+        ssize_t n = recv(fd, buf, sizeof(buf), 0);
+        if (n <= 0) return false;
+        pending.append(buf, static_cast<size_t>(n));
+        if (pending.size() > 1024 * 1024) return false;  // avoid unbounded growth
+    }
+}
+
+void handle_client(int fd, const Config &c, int channel) {
+    using namespace secure_channel;
+    std::unique_ptr<Session> session;
+    std::string pending;
+
+    if (!c.password.empty()) {
+        // Wait for "HELLO <nonce_hex> <tag_hex>" before greeting.
+        std::string hello;
+        if (!read_line(fd, pending, hello)) { close(fd); return; }
+        if (hello.rfind("HELLO ", 0) != 0) {
+            log_line("[!] client did not send HELLO (encrypted mode)");
+            close(fd); return;
+        }
+        std::istringstream iss(hello.substr(6));
+        std::string nonceHex, tagHex;
+        iss >> nonceHex >> tagHex;
+        std::vector<uint8_t> nonce, tag;
+        if (!unhex(nonceHex, nonce) || nonce.size() != 16 ||
+            !unhex(tagHex, tag) || tag.size() != 32) {
+            log_line("[!] malformed HELLO");
+            close(fd); return;
+        }
+        session.reset(new Session(c.password, nonce.data()));
+        if (!session->verifyHelloTag(nonce.data(), tag.data())) {
+            log_line("[!] HELLO auth failed (wrong password)");
+            close(fd); return;
+        }
+        log_line("[+] client authenticated");
+    }
+
+    std::string greet = "OK " + std::to_string(channel);
+    if (session) greet = session->seal(greet);  // greeting is first encrypted frame
+    greet += "\n";
+    if (send(fd, greet.data(), greet.size(), 0) < 0) { close(fd); return; }
+    for (;;) {
+        std::string line;
+        if (!read_line(fd, pending, line)) break;
+        if (session) {
+            std::string plain;
+            if (!session->open(line, plain)) {
+                log_line("[!] bad encrypted frame (HMAC mismatch)");
+                break;
             }
+            line = plain;
+        }
+        if (line.rfind("APDU ", 0) == 0) {
+            ApduResult r = send_apdu(c, channel, line.substr(5));
+            std::string reply = r.ok ? "RSP " + r.rsp : "ERR " + r.err;
+            if (session) reply = session->seal(reply);
+            reply += "\n";
+            send(fd, reply.data(), reply.size(), 0);
+        } else if (line == "PING") {
+            std::string reply = session ? session->seal("PONG") : "PONG";
+            reply += "\n";
+            send(fd, reply.data(), reply.size(), 0);
+        } else if (line == "BYE") {
+            break;
         }
     }
     close(fd);
@@ -267,26 +332,30 @@ int run_server(Config &c) {
     log_line("[*] qmi-card-server slot=" + c.slot + " uri=" + c.uri +
              " channel=" + std::to_string(channel));
 
-    int srv = socket(AF_INET, SOCK_STREAM, 0);
-    if (srv < 0) { perror("socket"); return 1; }
+    // Dual-stack listener: IPv6 socket with IPV6_V6ONLY=0 accepts both
+    // IPv6 (DDNS AAAA) and IPv4-mapped clients on the same port.
+    int srv = socket(AF_INET6, SOCK_STREAM, 0);
+    if (srv < 0) { perror("socket(AF_INET6)"); return 1; }
     int one = 1;
     setsockopt(srv, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
-    sockaddr_in addr{};
-    addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = htonl(INADDR_ANY);
-    addr.sin_port = htons(static_cast<uint16_t>(c.port));
+    int v6only = 0;
+    setsockopt(srv, IPPROTO_IPV6, IPV6_V6ONLY, &v6only, sizeof(v6only));
+    sockaddr_in6 addr{};
+    addr.sin6_family = AF_INET6;
+    addr.sin6_addr = in6addr_any;
+    addr.sin6_port = htons(static_cast<uint16_t>(c.port));
     if (bind(srv, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) < 0) {
         perror("bind"); close(srv); return 1;
     }
     if (listen(srv, 8) < 0) { perror("listen"); close(srv); return 1; }
-    log_line("[*] listening on 0.0.0.0:" + std::to_string(c.port));
+    log_line("[*] listening on [::]:" + std::to_string(c.port) + " (dual-stack)");
     for (;;) {
-        sockaddr_in peer{};
+        sockaddr_in6 peer{};
         socklen_t pl = sizeof(peer);
         int fd = accept(srv, reinterpret_cast<sockaddr *>(&peer), &pl);
         if (fd < 0) { perror("accept"); continue; }
-        char ip[INET_ADDRSTRLEN];
-        inet_ntop(AF_INET, &peer.sin_addr, ip, sizeof(ip));
+        char ip[INET6_ADDRSTRLEN];
+        inet_ntop(AF_INET6, &peer.sin6_addr, ip, sizeof(ip));
         log_line("[+] client " + std::string(ip));
         std::thread(handle_client, fd, std::cref(c), channel).detach();
     }
@@ -340,7 +409,7 @@ void usage(const char *prog) {
               << "  --aid AID|auto    USIM AID (QMI_AID)\n"
               << "  --qmicli PATH     on-device qmicli (QMI_QMICLI)\n"
               << "  --libpath PATH    on-device LD_LIBRARY_PATH (QMI_LIBPATH)\n"
-              << "  --channel N       reuse channel N (0=open new; QMI_CHANNEL)\n"
+              << "  --channel N       reuse channel N (default 1; 0=open new; QMI_CHANNEL)\n"
               << "  --timeout N       command timeout (QMI_TIMEOUT, default 12)\n";
 }
 
