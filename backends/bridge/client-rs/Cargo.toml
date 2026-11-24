@@ -1,0 +1,32 @@
+[package]
+name = "uimremote-bridge"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.86"
+license = "MIT"
+description = "Rust AIDL bridge clients for the QTI UIM remote service"
+
+[[bin]]
+name = "bridge"
+path = "src/bin/bridge.rs"
+
+[[bin]]
+name = "bridge-net"
+path = "src/bin/bridge_net.rs"
+
+[dependencies]
+rsbinder = { version = "0.13", default-features = false, features = ["android_15", "android_16"] }
+hex = "0.4"
+sha2 = "0.10"
+hmac = "0.12"
+chacha20 = "0.9"
+rand = "0.8"
+
+[build-dependencies]
+rsbinder-aidl = "0.13"
+miette = "7"
+
+[profile.release]
+opt-level = 2
+strip = true
+lto = true
